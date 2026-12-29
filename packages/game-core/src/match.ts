@@ -1,6 +1,6 @@
 import { botActionAt, botPhrase, botVote } from './bots'
 import {
-  ACRONYM_LENGTHS, DRAW_MS, EARLY_END_MS, MIN_PLAYERS, PODIUM_MS, RESULT_MS, TOTAL_ROUNDS, VOTE_MS, WRITE_MS,
+  ACRONYM_LENGTHS, DRAW_MS, EARLY_END_MS, GRACE_MS, MAX_IDLE_ROUNDS, MIN_PLAYERS, PODIUM_MS, RESULT_MS, TOTAL_ROUNDS, VOTE_MS, WRITE_MS,
 } from './config'
 import { drawAcronym, drawTheme, shuffle } from './draw'
 import { checkPhrase } from './phrase'
@@ -16,13 +16,20 @@ export interface StepResult {
 
 /** Quando a sala precisa acordar para mandar um 'tick'. */
 export function nextWakeAt(state: MatchState | null): number | null {
-  return state ? state.phaseEndsAt : null
+  if (!state) return null
+  return state.paused ? state.paused.at + GRACE_MS : state.phaseEndsAt
+}
+
+/** Pessoas com lugar na sala, inclusive quem caiu e ainda pode voltar. */
+export function humanIds(state: MatchState | null): string[] {
+  return state ? state.players.filter((p) => !p.isBot).map((p) => p.id) : []
 }
 
 /** Aplica um evento. Não altera o estado recebido. */
 export function step(prev: MatchState | null, event: GameEvent, ctx: Ctx): StepResult {
   const effects: Effect[] = []
-  if (!prev) {
+  const expired = prev?.paused && ctx.now >= prev.paused.at + GRACE_MS
+  if (!prev || expired) {
     if (event.type !== 'join') return { state: null, effects }
     const m = new Match(emptyState(), ctx, effects)
     m.start([newPlayer(event.playerId, event.nick, false, 1)])
@@ -31,7 +38,7 @@ export function step(prev: MatchState | null, event: GameEvent, ctx: Ctx): StepR
   }
   const m = new Match(structuredClone(prev), ctx, effects)
   m.handle(event)
-  return { state: m.s, effects }
+  return { state: humanIds(m.s).length > 0 ? m.s : null, effects }
 }
 
 function emptyState(): MatchState {
@@ -53,15 +60,22 @@ class Match {
   constructor(public s: MatchState, private ctx: Ctx, private effects: Effect[]) {}
 
   handle(event: GameEvent) {
+    if (this.s.paused) {
+      if (event.type !== 'join') return
+      this.resume(this.s.paused)
+    }
+    this.dropExpired()
     const phase = this.s.phase
     const doneBefore = this.doneCount()
     this.runBots(false)
 
     if (event.type === 'join') this.join(event.playerId, event.nick)
+    if (event.type === 'disconnect') this.disconnect(event.playerId)
     if (event.type === 'submit') this.submit(event.playerId, event.text)
     if (event.type === 'vote') this.vote(event.playerId, event.phraseId)
     if (event.type === 'tick' && this.ctx.now >= this.s.phaseEndsAt) this.nextPhase()
 
+    if (!this.s.players.some((p) => !p.isBot && p.disconnectedAt === null)) return this.pause()
     if (this.s.phase !== phase) return
     if (this.doneCount() !== doneBefore) this.sendProgress()
     this.maybeEndEarly()
@@ -110,9 +124,9 @@ class Match {
 
   /** Quem pode agir na fase atual. */
   private actors(): Player[] {
-    if (this.s.phase === 'escrita') return this.s.players.filter((p) => this.canWrite(p))
-    if (this.s.phase === 'votacao') return this.s.players
-    return []
+    if (this.s.phase !== 'escrita' && this.s.phase !== 'votacao') return []
+    const present = this.s.players.filter((p) => p.disconnectedAt === null || this.hasActed(p))
+    return this.s.phase === 'escrita' ? present.filter((p) => this.canWrite(p)) : present
   }
 
   private hasActed(p: Player): boolean {
@@ -135,12 +149,26 @@ class Match {
   // --- ações dos jogadores ---
 
   private join(id: string, nick: string) {
-    if (!this.find(id)) {
+    const known = this.find(id)
+    if (known) {
+      known.nick = nick
+      if (known.disconnectedAt !== null) {
+        known.disconnectedAt = null
+        this.sendPlayers()
+      }
+    } else {
       const from = this.s.phase === 'sorteio' ? this.s.round : this.s.round + 1
       this.s.players.push(newPlayer(id, nick, false, from))
       this.sendPlayers()
     }
     this.sendState(id)
+  }
+
+  private disconnect(id: string) {
+    const player = this.find(id)
+    if (!player || player.disconnectedAt !== null) return
+    player.disconnectedAt = this.ctx.now
+    this.sendPlayers()
   }
 
   private submit(id: string, text: string) {
@@ -161,6 +189,42 @@ class Match {
     if (!phrase || phrase.authorId === id) return this.error(id, 'voto_invalido')
     this.s.votes[id] = phraseId
     this.send(id, { tipo: 'voto_aceito', fraseId: phraseId })
+  }
+
+  // --- presença ---
+
+  /** Sem ninguém conectado: guarda o tempo que faltava e para tudo. */
+  private pause() {
+    const { now } = this.ctx
+    this.s.paused = { at: now, remainingMs: Math.max(0, this.s.phaseEndsAt - now) }
+  }
+
+  private resume({ at, remainingMs }: { at: number; remainingMs: number }) {
+    const { now } = this.ctx
+    this.s.paused = null
+    this.s.phaseEndsAt = now + remainingMs
+    for (const id of Object.keys(this.s.botPlan)) this.s.botPlan[id]! += now - at
+    this.send('all', { tipo: 'retomada', agora: now, terminaEm: this.s.phaseEndsAt })
+  }
+
+  private dropExpired() {
+    const gone = (p: Player) => p.disconnectedAt !== null && this.ctx.now - p.disconnectedAt >= GRACE_MS
+    if (!this.s.players.some(gone)) return
+    this.s.players = this.s.players.filter((p) => !gone(p))
+    this.sendPlayers()
+  }
+
+  /** No fim da rodada: conta quem ficou parado e remove quem passou do limite. */
+  private dropIdle() {
+    for (const p of this.s.players) {
+      if (p.isBot || p.disconnectedAt !== null || !this.canWrite(p)) continue
+      p.idleRounds = p.id in this.s.submissions || p.id in this.s.votes ? 0 : p.idleRounds + 1
+    }
+    const idle = this.s.players.filter((p) => p.idleRounds >= MAX_IDLE_ROUNDS)
+    if (idle.length === 0) return
+    for (const p of idle) this.effects.push({ type: 'kick', playerId: p.id, reason: 'inativo' })
+    this.s.players = this.s.players.filter((p) => !idle.includes(p))
+    if (humanIds(this.s).length > 0) this.sendPlayers()
   }
 
   // --- robôs ---
@@ -219,7 +283,10 @@ class Match {
       case 'sorteio': return this.startWriting()
       case 'escrita': return this.startVoting()
       case 'votacao': return this.showResults()
-      case 'resultado': return this.s.round < TOTAL_ROUNDS ? this.startRound(this.s.round + 1) : this.showPodium()
+      case 'resultado':
+        this.dropIdle()
+        if (humanIds(this.s).length === 0) return
+        return this.s.round < TOTAL_ROUNDS ? this.startRound(this.s.round + 1) : this.showPodium()
       case 'podio': return this.restart()
     }
   }
