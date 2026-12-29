@@ -1,6 +1,6 @@
-import { botActionAt, botPhrase, botVote } from './bots'
+import { botAcronym, botActionAt, botPhrase, botVote } from './bots'
 import {
-  ACRONYM_LENGTHS, DRAW_MS, EARLY_END_MS, GRACE_MS, MAX_IDLE_ROUNDS, MIN_PLAYERS, PODIUM_MS, RESULT_MS, TOTAL_ROUNDS, VOTE_MS, WRITE_MS,
+  ACRONYM_LENGTHS, EARLY_END_MS, GRACE_MS, MAX_IDLE_ROUNDS, MIN_PLAYERS, PODIUM_MS, RESULT_MS, TOTAL_ROUNDS, VOTE_MS, WRITE_MS,
 } from './config'
 import { drawAcronym, drawTheme, shuffle } from './draw'
 import { checkPhrase } from './phrase'
@@ -43,7 +43,7 @@ export function step(prev: MatchState | null, event: GameEvent, ctx: Ctx): StepR
 
 function emptyState(): MatchState {
   return {
-    round: 0, phase: 'sorteio', phaseEndsAt: 0, fullEndsAt: 0, acronym: '', theme: '', universe: null, usedThemes: [], players: [],
+    round: 0, phase: 'escrita', phaseEndsAt: 0, fullEndsAt: 0, acronym: '', theme: '', universe: null, usedThemes: [], usedAcronyms: [], players: [],
     submissions: {}, phrases: [], votes: {}, botPlan: {}, results: [], champions: [], paused: null,
   }
 }
@@ -54,6 +54,9 @@ function newPlayer(id: string, nick: string, isBot: boolean, writesFromRound: nu
     disconnectedAt: null, idleRounds: 0, score: 0, votesReceived: 0, roundsWon: 0,
   }
 }
+
+/** Valor da rodada. Sala da versão anterior pode estar numa rodada que não existe mais: vale o último. */
+const ofRound = (list: readonly number[], round: number): number => list[round - 1] ?? list.at(-1)!
 
 /** Uma cópia do estado sendo alterada por um único evento. */
 class Match {
@@ -148,10 +151,10 @@ class Match {
     this.sendPhase()
   }
 
-  /** A fase foi encurtada sem esta pessoa, que voltou a tempo de agir: vale o prazo normal. */
-  private undoEarlyEnd(back: Player) {
+  /** A fase foi encurtada sem esta pessoa, que chegou ou voltou a tempo de agir: vale o prazo normal. */
+  private undoEarlyEnd(player: Player) {
     if (this.s.phaseEndsAt >= this.s.fullEndsAt) return
-    if (!this.actors().includes(back) || this.hasActed(back)) return
+    if (!this.actors().includes(player) || this.hasActed(player)) return
     this.s.phaseEndsAt = this.s.fullEndsAt
     this.sendPhase()
   }
@@ -168,11 +171,14 @@ class Match {
         this.undoEarlyEnd(known)
       }
     } else {
-      // Quem retoma sozinho uma sala pausada não fica assistindo só robôs escreverem.
-      const writesNow = this.s.phase === 'sorteio' || (resuming && this.s.phase === 'escrita')
+      // Até a metade do tempo ainda dá para escrever. Quem retoma sozinho uma sala pausada não fica assistindo só robôs.
+      const halfLeft = this.s.fullEndsAt - this.ctx.now >= ofRound(WRITE_MS, this.s.round) / 2
+      const writesNow = this.s.phase === 'sorteio' || (this.s.phase === 'escrita' && (resuming || halfLeft))
       const from = writesNow ? this.s.round : this.s.round + 1
-      this.s.players.push(newPlayer(id, nick, false, from))
+      const player = newPlayer(id, nick, false, from)
+      this.s.players.push(player)
       this.sendPlayers()
+      this.undoEarlyEnd(player)
     }
     this.sendState(id)
   }
@@ -189,6 +195,7 @@ class Match {
     if (!player) return
     if (this.s.phase !== 'escrita') return this.error(id, 'fora_de_fase')
     if (!this.canWrite(player)) return this.error(id, 'nao_pode_escrever')
+    if (id in this.s.submissions) return this.error(id, 'ja_enviou')
     const check = checkPhrase(text, this.s.acronym, this.ctx.pack)
     if (!check.ok) return this.send(id, { tipo: 'frase_recusada', motivo: check.reason })
     this.s.submissions[id] = { text: check.text, at: this.ctx.now }
@@ -256,7 +263,7 @@ class Match {
       if (!all && at > now) continue
       delete this.s.botPlan[id]
       if (this.s.phase === 'escrita')
-        this.s.submissions[id] = { text: botPhrase(this.s.acronym, pack, rng), at: Math.min(at, now) }
+        this.s.submissions[id] = { text: botPhrase(this.s.acronym, pack, rng, Object.values(this.s.submissions).map((x) => x.text)), at: Math.min(at, now) }
       if (this.s.phase === 'votacao') {
         const choice = botVote(this.s.phrases, id, rng)
         if (choice) this.s.votes[id] = choice
@@ -281,7 +288,7 @@ class Match {
   // --- fases ---
 
   start(humans: Player[]) {
-    this.s = { ...emptyState(), players: humans }
+    this.s = { ...emptyState(), players: humans, usedAcronyms: this.s.usedAcronyms ?? [] }
     this.startRound(1)
   }
 
@@ -310,7 +317,6 @@ class Match {
     const { rng, pack, universeId } = this.ctx
     const s = this.s
     s.round = round
-    s.acronym = drawAcronym(ACRONYM_LENGTHS[round - 1]!, pack, rng)
     const theme = drawTheme(s.usedThemes, pack, rng, universeId)
     s.theme = theme.text
     s.universe = theme.universe
@@ -321,11 +327,16 @@ class Match {
     s.botPlan = {}
     s.results = []
     this.adjustBots()
-    this.enter('sorteio', DRAW_MS)
+    // Com robô na sala, a sigla é uma das que têm frase pronta.
+    const length = ofRound(ACRONYM_LENGTHS, round)
+    const recent = s.usedAcronyms ?? []
+    s.acronym = s.players.some((p) => p.isBot) ? botAcronym(length, pack, rng, recent) : drawAcronym(length, pack, rng)
+    s.usedAcronyms = [...recent, s.acronym].slice(-2 * TOTAL_ROUNDS)
+    this.startWriting()
   }
 
   private startWriting() {
-    const duration = WRITE_MS[this.s.round - 1]!
+    const duration = ofRound(WRITE_MS, this.s.round)
     this.enter('escrita', duration)
     this.planBots(duration)
   }
@@ -336,8 +347,9 @@ class Match {
       id: `f${i + 1}`, authorId, text, at,
     }))
     if (this.s.phrases.length < 2) return this.showResults()
-    this.enter('votacao', VOTE_MS)
-    this.planBots(VOTE_MS)
+    const duration = ofRound(VOTE_MS, this.s.round)
+    this.enter('votacao', duration)
+    this.planBots(duration)
     for (const p of this.s.players)
       if (!p.isBot)
         this.send(p.id, { tipo: 'votacao', frases: anonymous(this.s), suaFraseId: ownPhraseId(this.s, p.id) })

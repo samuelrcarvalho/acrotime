@@ -10,11 +10,21 @@ test('aceita frase do desenho', () => ok('Comi o Macarrão de Sua Prima', 'CMSP'
 test('acento e cedilha equivalem à letra', () => ok('Água çedo É Ótima', 'ACEO'))
 test('hífen conta como uma palavra', () => ok('Guarda-chuva molhado', 'GM'))
 test('pontuação nas bordas é ignorada', () => ok('"Comi" (muito)!', 'CM'))
-test('palavra ignorada nunca conta, mesmo coincidindo', () => no('O Macaco', 'OM', 'iniciais'))
+test('palavrinha conta quando ajuda a fechar a sigla, e não atrapalha quando não ajuda', () => {
+  ok('O Macaco', 'OM')
+  ok('O Macaco', 'M')
+  ok('De Dia Maravilhoso', 'DM')
+  ok('Na festa da cidade', 'NFDC')
+  ok('Na festa da cidade', 'FC')
+  ok('Acrotime: Criamos rápido, oba!', 'ACRO')
+  no('O Macaco', 'AM', 'iniciais')
+})
 test('à está na lista de ignoradas', () => ok('Fui à Praia', 'FP'))
-test('"é" (verbo) conta; "e" (conjunção) não', () => {
+test('"é" (verbo) sempre conta; "e" (conjunção) é opcional', () => {
   ok('Isso é bom', 'IEB')
   ok('Pão e bolo', 'PB')
+  ok('Pão e bolo', 'PEB')
+  no('Isso é bom', 'IB', 'iniciais')
 })
 test('vírgula sem espaço, espaço duplo e emoji', () => {
   ok('Comi,macarrão  só 😀 pão', 'CMSP')

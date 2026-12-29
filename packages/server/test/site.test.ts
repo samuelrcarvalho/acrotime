@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { checkPhrase, getPack } from '@acrotime/game-core'
 import { describe, expect, test } from 'vitest'
 import { esc, html } from '../src/site/html'
-import { SALAS } from '../src/site/salas'
+import { ABERTURA, SALAS } from '../src/site/salas'
 import { call, ORIGIN } from './helpers'
 
 const ptBR = getPack('pt-BR')!
@@ -56,6 +56,10 @@ describe('salas', () => {
         expect(temas, id).toContain(e.tema)
       }
     }
+  })
+
+  test('o exemplo da página inicial vale no jogo', () => {
+    expect(checkPhrase(ABERTURA.dica, ABERTURA.desafio, ptBR)).toMatchObject({ ok: true })
   })
 
   test('o botão leva ao jogo já na sala certa', async () => {

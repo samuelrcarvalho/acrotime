@@ -28,23 +28,23 @@ export interface Leitura {
 export const LEITURAS: Record<string, Leitura> = {
   '/como-jogar': {
     titulo: 'Como jogar AcroTime',
-    descricao: 'Regras do AcroTime: como a sigla vira frase, quais palavras não contam, como funciona a votação e quantos pontos vale cada coisa.',
+    descricao: 'Regras do AcroTime: como a sigla vira frase, quanto tempo você tem, como funciona a votação e quantos pontos vale cada coisa.',
     corpo: html`
 <p>Em cada rodada sai uma sigla e um tema. Você escreve uma frase em que cada palavra começa com uma letra da sigla, na ordem. Depois todo mundo vota na melhor.</p>
 <h2>A frase</h2>
 <ul>
 <li>Com a sigla PCMG, vale “Perdi a Chave no Miolo do Gato”.</li>
-<li>Palavrinhas como “de”, “o”, “para”, “com” e “que” não contam: use para dar sentido, sem exagerar.</li>
+<li>Palavrinhas como “de”, “o”, “na” e “que” podem valer letra: com a sigla NFDC, vale “Na Festa Da Cidade”. Se não ajudarem, podem aparecer no meio mesmo assim, sem exagerar.</li>
 <li>Acento não atrapalha: “Água” serve para a letra A e “Ônibus”, para a letra O.</li>
-<li>O limite é de ${MAX_PHRASE} caracteres. Dá para reenviar enquanto houver tempo.</li>
+<li>O limite é de ${MAX_PHRASE} caracteres. Depois de enviada, a frase não muda.</li>
 <li>O tema é um empurrão. O jogo não confere se você seguiu; quem julga é quem vota.</li>
 </ul>
 <h2>A partida</h2>
 <ul>
-<li>São ${TOTAL_ROUNDS} rodadas. A sigla começa com ${ACRONYM_LENGTHS[0]} letras e chega a ${ACRONYM_LENGTHS.at(-1)!}.</li>
-<li>Você tem de ${s(WRITE_MS[0])} a ${s(WRITE_MS.at(-1)!)} segundos para escrever e ${s(VOTE_MS)} para votar. Se todos terminam antes, a rodada anda.</li>
+<li>São ${TOTAL_ROUNDS} rodadas. A sigla tem ${[...new Set(ACRONYM_LENGTHS)].join(', ').replace(/, (?=\d+$)/, ' ou ')} letras e cresce durante a partida.</li>
+<li>Você tem de ${s(WRITE_MS[0])} a ${s(WRITE_MS.at(-1)!)} segundos para escrever e de ${s(VOTE_MS[0])} a ${s(VOTE_MS.at(-1)!)} para votar. Se todos terminam antes, a rodada anda.</li>
 <li>Na votação ninguém sabe de quem é cada frase, e não dá para votar na sua.</li>
-<li>Quem entra no meio já pode votar e escreve a partir da rodada seguinte.</li>
+<li>Quem entra até a metade do tempo de escrita já escreve. Depois disso, vota e escreve a partir da rodada seguinte.</li>
 </ul>
 <h2>Os pontos</h2>
 <ul>

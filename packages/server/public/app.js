@@ -1,8 +1,9 @@
 // Telas do AcroTime. Texto de jogador entra sempre como nó de texto (ver dom.js).
 
-import { confete, h, rabisco, rosto } from './dom.js'
+import { confete, h, rabisco, rosto, sino } from './dom.js'
 import { criarConversa } from './conversa.js'
 import { lerFrase } from './sigla.js'
+import { mudarSom, somLigado, tocar } from './som.js'
 
 const MOTIVOS = {
   vazia: 'Escreva uma frase.',
@@ -10,7 +11,7 @@ const MOTIVOS = {
   bloqueada: 'Essa frase tem uma palavra que não é aceita.',
   nao_comeca_com_letra: 'Toda palavra precisa começar com letra.',
   ignoradas_demais: 'Tem palavrinhas demais ("de", "o", "que"...).',
-  iniciais: 'As iniciais não formam a sigla. "De", "o", "que" e afins não contam.',
+  iniciais: 'As iniciais não formam a sigla.',
   tamanho: 'O nome precisa ter de 3 a 16 caracteres.',
   bloqueado: 'Esse nome não é aceito.',
   email: 'Esse e-mail parece incompleto. Confira ou deixe em branco.',
@@ -18,6 +19,7 @@ const MOTIVOS = {
 const ERROS = {
   mensagem_invalida: 'O servidor não entendeu a mensagem.',
   fora_de_fase: 'O tempo dessa fase já acabou.',
+  ja_enviou: 'Sua frase já foi enviada.',
   nao_pode_escrever: 'Você entrou no meio: escreve a partir da próxima rodada.',
   voto_invalido: 'Esse voto não vale.',
   denuncia_invalida: 'Não dá mais para denunciar essa pessoa: ela saiu da sala.',
@@ -73,10 +75,10 @@ const logo = () => h('h1', { className: 'logo' }, 'AcroTime', rabisco())
 
 const exemplo = () =>
   h('figure', { className: 'exemplo' },
-    bilhetes('PCMG', 'cai'),
+    bilhetes('ACRO', 'cai'),
     h('figcaption', {},
-      h('span', { className: 'fraco' }, 'Desculpa para chegar atrasado'),
-      h('strong', {}, 'Perdi a Chave no Miolo do Gato')))
+      h('span', { className: 'fraco' }, 'Tema: Jogo on-line'),
+      h('strong', {}, 'Acrotime: Criamos rápido, oba!')))
 
 /** A sala escolhida fica no aparelho; sem armazenamento, vale enquanto a página estiver aberta. */
 let sala = 'geral'
@@ -151,7 +153,7 @@ const CHEIO = 'Muita gente entrou por essa rede agora. Espere um minuto e tente 
 function showLogin() {
   const email = h('input', { type: 'email', 'aria-label': 'E-mail (opcional)', placeholder: 'E-mail (opcional)', maxLength: 254, autocomplete: 'email' })
   mostrar(
-    h('div', { className: 'apresenta' }, logo(), h('p', { className: 'chamada' }, 'Sai uma sigla e um tema. Você inventa a frase, todo mundo vota, e a melhor leva a rodada.'),
+    h('div', { className: 'apresenta' }, logo(), h('p', { className: 'chamada' }, 'Crie uma frase com as iniciais de cada letra e com o tema escolhido. Vote na melhor.'),
     exemplo()),
     h('div', { className: 'entrar' },
       textForm('Seu nome', 'Jogar', async (apelido) => {
@@ -192,6 +194,13 @@ const avisar = (texto, recusa = false) => {
 const relogio = h('strong', { className: 'relogio' })
 const barra = h('div', { className: 'barra', 'aria-hidden': 'true' }, h('i'))
 const progresso = h('p', { className: 'fraco progresso' })
+const som = h('button', { type: 'button', className: 'som', onclick: () => { mudarSom(); drawSound() } })
+function drawSound() {
+  som.replaceChildren(sino(somLigado()))
+  som.setAttribute('aria-label', somLigado() ? 'Desligar o som' : 'Ligar o som')
+  som.title = som.getAttribute('aria-label')
+}
+drawSound()
 /** Todo mundo que já apareceu na sala, com um lugar fixo que dá a cor. Inclui quem saiu. */
 const vistos = new Map()
 /** Fase desenhada e quanto tempo ela tinha, para a barra. */
@@ -204,6 +213,10 @@ let game = null
 /** Relógio do servidor menos o do aparelho. */
 let skew = 0
 let draft = ''
+/** A frase foi mandada e o servidor ainda não respondeu. */
+let mandando = false
+/** Última rodada anunciada, para uma reconexão não tocar de novo. */
+let anunciada = ''
 
 function play() {
   mostrar(logo(), h('p', { role: 'status' }, 'Entrando numa sala...'))
@@ -305,29 +318,36 @@ function receive(msg) {
     failures = 0
     me = msg.voceId
     game = msg.estado
+    mandando = false
     avisar('')
     conversa.comecar(me)
     app.replaceChildren(topo, acao, aviso, lado)
-    return drawAll()
+    drawAll()
+    return anunciar()
   }
   if (!game) return
   switch (msg.tipo) {
     case 'fase': {
-      const same = game.fase === msg.fase && game.rodada === msg.rodada
+      const nova = game.rodada !== msg.rodada
+      const same = !nova && game.fase === msg.fase
       Object.assign(game, { fase: msg.fase, rodada: msg.rodada, terminaEm: msg.terminaEm, sigla: msg.sigla, tema: msg.tema, universo: msg.universo })
       if (same) return
       avisar('')
-      if (msg.fase === 'sorteio') {
+      if (nova) {
         draft = ''
+        mandando = false
         Object.assign(game, { podeEscrever: true, suaFrase: null, seuVoto: null, suaFraseId: null, frases: [], resultado: [], campeoes: [] })
       }
-      return drawAll()
+      drawAll()
+      return anunciar()
     }
     case 'frase_aceita':
       game.suaFrase = msg.texto
-      avisar('Frase enviada. Dá para trocar enquanto houver tempo.')
-      return
+      mandando = false
+      avisar('')
+      return drawAll()
     case 'frase_recusada':
+      liberarEnvio()
       avisar(MOTIVOS[msg.motivo], true)
       return
     case 'votacao':
@@ -359,13 +379,40 @@ function receive(msg) {
       game.terminaEm = msg.terminaEm
       return
     case 'erro':
+      liberarEnvio()
       avisar(ERROS[msg.codigo], true)
   }
+}
+
+/** A resposta foi uma recusa: dá para corrigir e mandar de novo. */
+function liberarEnvio() {
+  if (!mandando) return
+  mandando = false
+  if (game.fase === 'escrita' && !game.suaFrase) drawAction()
+}
+
+const TITULO = document.title
+const calarTitulo = () => { document.title = TITULO }
+document.addEventListener('visibilitychange', () => document.hidden || calarTitulo())
+
+/** Começou uma rodada em que a pessoa escreve: som, vibração, destaque na tela e, com a aba escondida, aviso no título. */
+function anunciar() {
+  if (game.fase !== 'escrita') return calarTitulo()
+  const rodada = `${game.rodada} ${game.sigla}`
+  if (!game.podeEscrever || game.suaFrase || anunciada === rodada) return
+  anunciada = rodada
+  tocar()
+  if (somLigado()) navigator.vibrate?.([120, 60, 120])
+  if (document.hidden) document.title = `Rodada ${game.rodada}: sua vez de escrever!`
+  topo.classList.remove('comecou')
+  void topo.offsetWidth
+  topo.classList.add('comecou')
 }
 
 function drawAll() {
   const chave = `${game.rodada} ${game.fase}`
   app.dataset.fase = game.fase
+  app.classList.toggle('enviou', game.fase === 'escrita' && game.suaFrase !== null)
   if (cena.chave !== chave) {
     cena = { chave, total: Math.max(1, game.terminaEm - agora()) }
     scrollTo(0, 0)
@@ -382,14 +429,14 @@ const tema = () => [game.universo && h('span', { className: 'universo' }, game.u
 
 function drawTop() {
   const [dica, titulo] = {
-    sorteio: [['O tema é'], tema()],
-    escrita: [['Escreva sobre o tema'], tema()],
+    sorteio: [['Tema'], tema()],
+    escrita: [[game.suaFrase ? 'Agora é esperar os outros. Tema' : 'Valendo! Escreva sobre o tema'], tema()],
     votacao: [['Tema: ', ...tema()], ['Qual é a melhor?']],
     resultado: [['Tema: ', ...tema()], ['Quem escreveu o quê']],
     podio: [['Fim da partida'], [campeao()]],
   }[game.fase]
   topo.replaceChildren(
-    h('div', { className: 'linha' }, h('span', {}, `Rodada ${game.rodada} de ${game.totalRodadas} · ${FASES[game.fase]}`), relogio),
+    h('div', { className: 'linha' }, h('span', {}, `Rodada ${game.rodada} de ${game.totalRodadas} · ${FASES[game.fase]}`), h('span', { className: 'tempo' }, relogio, som)),
     barra,
     h('div', { className: 'linha' }, h('p', { className: 'dica' }, ...dica), progresso),
     h('h1', {}, ...titulo),
@@ -417,18 +464,29 @@ function drawAction() {
   if (!conversa.escrevendo()) acao.querySelector('textarea')?.focus({ preventScroll: true })
 }
 
-const drawn = () => [bilhetes(game.sigla, 'cai grandes')]
+/** Só em sala que já estava aberta na versão anterior; dura no máximo 3 segundos. */
+const drawn = () => [bilhetes(game.sigla)]
 
 function writing() {
   if (!game.podeEscrever) return [bilhetes(game.sigla), h('p', { className: 'recado' }, ERROS.nao_pode_escrever)]
-  const pecas = h('ol', { className: 'bilhetes escrita', 'aria-label': `Sigla ${[...game.sigla].join(' ')}` })
+  if (game.suaFrase) {
+    return [
+      h('p', { className: 'sigla' }, game.sigla),
+      h('div', { className: 'papel enviada', role: 'status' }, h('small', {}, 'Frase enviada'), h('strong', {}, game.suaFrase)),
+      h('p', { className: 'recado' }, 'A votação começa quando todos enviarem ou o tempo acabar.'),
+    ]
+  }
+  const pecas = h('ol', { className: 'bilhetes escrita cai', 'aria-label': `Sigla ${[...game.sigla].join(' ')}` })
   const falta = h('p', { id: 'falta', className: 'falta' })
-  const enviar = h('button', { className: 'principal' }, game.suaFrase ? 'Trocar frase' : 'Enviar frase')
+  // Sem o mousedown, tocar no botão não tira o foco da frase: o teclado do celular fica aberto e o botão não
+  // foge do dedo antes de o toque terminar.
+  const enviar = h('button', { className: 'principal', onmousedown: (e) => e.preventDefault() }, mandando ? 'Enviando...' : 'Enviar frase')
   const campo = h('textarea', {
     id: 'frase', rows: 2, autocomplete: 'off', enterKeyHint: 'send', 'aria-describedby': 'falta',
     placeholder: 'Escreva aqui...',
-    value: draft || game.suaFrase || '',
+    value: draft,
     oninput: () => {
+      pecas.classList.remove('cai')
       draft = campo.value
       avisar('')
       ler()
@@ -443,8 +501,10 @@ function writing() {
     onsubmit: (e) => {
       e.preventDefault()
       if (enviar.disabled) return
-      send({ tipo: 'enviar_frase', texto: campo.value })
-      enviar.textContent = 'Trocar frase'
+      if (send({ tipo: 'enviar_frase', texto: campo.value }) === false) return avisar('Sem conexão. Tente de novo.', true)
+      mandando = true
+      enviar.disabled = true
+      enviar.textContent = 'Enviando...'
     },
   }, h('label', { htmlFor: 'frase' }, 'Sua frase'), campo, falta, enviar)
   const ler = () => {
@@ -452,7 +512,7 @@ function writing() {
     pecas.replaceChildren(...lidas.map((p, i) =>
       h('li', {}, h('span', { className: `bilhete ${p.estado}`, style: `--i:${i}` }, p.letra), h('small', {}, p.palavra || '...'))))
     falta.textContent = texto
-    enviar.disabled = !pronta
+    enviar.disabled = !pronta || mandando
   }
   ler()
   return [pecas, form]
@@ -542,10 +602,11 @@ addEventListener('keydown', (e) => {
 
 /** Celular com o teclado aberto: sobra pouca altura, então a tela mostra só o essencial. */
 const teclado = () =>
-  app.classList.toggle('teclado',
+  visualViewport && app.classList.toggle('teclado',
     document.activeElement?.id === 'frase' && visualViewport.width < 600 && visualViewport.height < 540)
 visualViewport?.addEventListener('resize', teclado)
 addEventListener('focusin', () => visualViewport && teclado())
-addEventListener('focusout', () => app.classList.remove('teclado'))
+// Espera o toque terminar: se a tela mudasse já, o botão sairia de baixo do dedo.
+addEventListener('focusout', () => setTimeout(teclado, 300))
 
 start()

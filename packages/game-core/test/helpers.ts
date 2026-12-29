@@ -56,7 +56,9 @@ export class Sim {
     return this.send({ type: 'tick' })
   }
 
+  /** Avança até a fase; não faz nada se já está nela. */
   until(phase: PhaseName) {
+    if (this.s.phase === phase) return
     for (let i = 0; i < 10; i++) {
       this.tick()
       if (this.s.phase === phase) return
@@ -64,9 +66,15 @@ export class Sim {
     throw new Error(`nunca chegou em ${phase}`)
   }
 
-  /** Da fase de sorteio até o resultado, com todos agindo. */
+  /** Até a escrita da rodada seguinte. */
+  nextRound() {
+    this.until('resultado')
+    this.until('escrita')
+  }
+
+  /** Da escrita até o resultado, com todos agindo. */
   playRound(...ids: string[]) {
-    if (this.s.phase !== 'escrita') this.until('escrita')
+    this.until('escrita')
     for (const id of ids) this.submit(id)
     this.until('votacao')
     for (const id of ids) this.voteOther(id)

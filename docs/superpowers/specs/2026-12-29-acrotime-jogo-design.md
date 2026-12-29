@@ -42,7 +42,7 @@ nome, visual ou conteúdo de jogos existentes.
 
 ### 3.1 Partida [decidido: 5 a 10 rodadas e campeão no final; o resto é proposta]
 
-- 7 rodadas, com a sigla crescendo: 4, 4, 5, 5, 6, 7, 8 letras.
+- 6 rodadas, com a sigla crescendo: 4, 4, 6, 6, 8, 8 letras. [decidido]
 - Campeão: o humano com mais pontos somados. Empate: mais votos recebidos na partida;
   depois, mais rodadas vencidas; persistindo, título dividido. Quem tem 0 ponto não
   é campeão: se nenhum humano pontuou, o pódio sai sem campeão.
@@ -53,14 +53,13 @@ nome, visual ou conteúdo de jogos existentes.
 
 | Fase | Duração | O que acontece |
 |---|---|---|
-| Sorteio | 3 s | Mostra sigla e tema. |
-| Escrita | 45 / 45 / 50 / 50 / 60 / 70 / 80 s (por rodada) | Cada um envia sua frase; ninguém vê a dos outros. Pode reenviar; vale a última. |
-| Votação | 20 s | Frases em ordem embaralhada, sem autor. Um voto por jogador, nunca na própria; pode trocar até o fim, vale o último. |
+| Escrita | 45 / 45 / 60 / 60 / 90 / 90 s (por rodada) | A rodada já abre aqui, com som e destaque. Cada um envia uma frase, que é definitiva; ninguém vê a dos outros. Depois de enviar, o relógio some e a pessoa espera. |
+| Votação | 25 / 25 / 30 / 30 / 45 / 45 s (por rodada) | Frases em ordem embaralhada, sem autor. Um voto por jogador, nunca na própria; pode trocar até o fim, vale o último. |
 | Resultado | 7 s | Revela autores, votos e pontos da rodada, e o placar da partida. |
 
 - Encerramento antecipado: se todos os humanos conectados já enviaram (ou já votaram),
   a fase termina 3 s depois. Se quem tinha caído volta antes desse fim e ainda não agiu,
-  vale de novo o prazo normal da fase. Com isso a partida dura no máximo cerca de 10 minutos e
+  vale de novo o prazo normal da fase. Com isso a partida dura no máximo cerca de 11 minutos e
   costuma durar menos.
 - O servidor é a única autoridade sobre tempo e estado; o cliente só exibe.
 
@@ -85,14 +84,14 @@ nome, visual ou conteúdo de jogos existentes.
 
 ### 3.4 Conferência da frase
 
-- Palavras ignoradas não contam como letra da sigla. [decidido] Elas podem aparecer em
-  qualquer posição e nunca contam, mesmo que a letra coincidisse. [proposta]
+- Palavrinhas podem valer letra ou ser puladas, o que ajudar a fechar a sigla. [decidido]
+  "Na festa da cidade" fecha NFDC e também FC.
 - Lista inicial em português [proposta, ajustável como dado]: a, o, as, os, um, uma,
   uns, umas, de, do, da, dos, das, em, no, na, nos, nas, por, pelo, pela, pelos, pelas,
   para, pra, pro, com, ao, aos, à, às, e, ou, que.
 - Lista inicial em inglês [proposta]: a, an, the, of, in, on, at, to, for, with, by,
   and, or, that.
-- A frase é válida quando as iniciais das palavras que contam, na ordem, formam
+- A frase é válida quando as iniciais das palavras, na ordem, puladas as palavrinhas que não ajudam, formam
   exatamente a sigla. Exemplo, sigla `CMSP`: "Comi o Macarrão de Sua Prima" vale.
 - Normalização [proposta]: maiúsculas e minúsculas são equivalentes; acentos e cedilha
   são removidos na comparação (Á = A, Ç = C); pontuação nas bordas da palavra é
@@ -109,7 +108,7 @@ nome, visual ou conteúdo de jogos existentes.
 - +20 para a frase mais votada da rodada (em empate, todas as empatadas ganham). Se
   nenhuma frase válida recebeu voto, ninguém ganha o bônus.
 - +5 de rapidez: entre as frases que receberam pelo menos 1 voto, ganha a que foi
-  enviada mais cedo. Reenviar a frase atualiza o horário de envio.
+  enviada mais cedo.
 - Quem enviou frase mas não votou perde os pontos daquela rodada. Isso desestimula
   ficar parado. Os votos que essa frase recebeu são anulados para tudo: não contam
   para "a mais votada", para o bônus de rapidez nem para os desempates do campeão. A
@@ -120,9 +119,9 @@ nome, visual ou conteúdo de jogos existentes.
 
 - Nenhuma frase enviada: pula votação, resultado mostra "ninguém enviou", ninguém pontua.
 - Só uma frase: pula votação, o autor ganha 10 pontos.
-- Entrou no meio: pode votar já na rodada em andamento se chegar antes do fim da
-  votação; escreve a partir da próxima rodada; pontos contam dali. Quem entra ainda no
-  sorteio já escreve nessa mesma rodada.
+- Entrou no meio: até a metade do tempo de escrita já escreve nessa rodada, e se a fase tinha
+  sido encurtada o prazo normal volta. Depois disso, vota na rodada em andamento e escreve a
+  partir da próxima; pontos contam dali.
 - Caiu a conexão: lugar e pontos ficam guardados por 60 s; depois disso o jogador sai e
   perde os pontos da partida. Se ainda há outro humano conectado, a partida segue
   normalmente nesse intervalo.
@@ -143,7 +142,7 @@ nome, visual ou conteúdo de jogos existentes.
   ainda tenha vaga; se não houver, abre-se uma nova. [proposta]
 - A sala só roda com pelo menos 1 humano conectado. Sem humanos, ela pausa por até
   60 s (ver 3.6) e depois descarta a partida. Quando um humano entra numa sala sem
-  partida, começa uma nova na rodada 1 em 3 s, já com robôs. [proposta, apresentada e
+  partida, começa uma nova na rodada 1, já com robôs. [proposta, apresentada e
   não contestada]
 
 ### 4.2 Robôs [decidido: só fazem número; o resto é proposta]
@@ -154,9 +153,10 @@ nome, visual ou conteúdo de jogos existentes.
   Na votação a frase do robô aparece sem autor, como todas as outras, e a marca de robô
   surge junto com os autores no resultado. Como a lista de jogadores mostra quantos
   robôs há na sala, ninguém é enganado, e o voto continua sendo pela frase.
-- Frase: molde simples por tamanho de sigla, preenchido com um banco de palavras por
-  letra (mínimo de 30 palavras por letra, com classe gramatical). Válida e sem
-  compromisso de fazer sentido ou seguir o tema. Sem IA.
+- Frase: escrita por nós, com sentido próprio, mas sem compromisso com o tema. Um começo fecha
+  4 letras e um final fecha mais 2 ou 4; todo final cabe depois de qualquer começo. Com robô na
+  sala, a sigla sai das que têm frase pronta e não se repete na partida nem na seguinte; só com
+  pessoas, o sorteio é livre. O molde com palavras soltas fica para sigla sem frase pronta. Sem IA.
 - Cada robô recebe, no início da fase, um horário aleatório para enviar ou votar. Esses
   horários não geram alarmes próprios: sempre que a sala acorda (mensagem de um humano
   ou fim de fase), ela aplica as ações de robô cujo horário já passou. No fechamento da
@@ -352,6 +352,6 @@ Mudam regras do texto aprovado e já estão incorporados acima:
 1. O voto pode ser trocado até o fim da votação.
 2. Pessoa nova que entra numa sala pausada retoma a partida em andamento.
 3. Quem tem 0 ponto não é campeão.
-4. Quem entra durante o sorteio já escreve naquela rodada.
+4. Quem entra até a metade da escrita já escreve naquela rodada.
 5. A mensagem `pausa` saiu (não há ninguém conectado para recebê-la); entraram
    `voto_aceito` e `erro`.

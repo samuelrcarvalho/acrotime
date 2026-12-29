@@ -12,6 +12,18 @@ export type PhraseError =
 
 export type PhraseCheck = { ok: true; text: string } | { ok: false; reason: PhraseError }
 
+/** As palavras fecham a sigla, na ordem? Palavrinha pode valer letra ou ser pulada, o que ajudar. */
+function fits(all: string[], letters: string, pack: LanguagePack): boolean {
+  // Quantas letras já podem estar fechadas depois de cada palavra.
+  let closed = new Set([0])
+  for (const word of all) {
+    const next = new Set<number>(isIgnored(word, pack) ? closed : [])
+    for (const n of closed) if (letters[n] === normalize(word)[0]) next.add(n + 1)
+    closed = next
+  }
+  return closed.has(letters.length)
+}
+
 export function checkPhrase(text: string, acronym: string, pack: LanguagePack): PhraseCheck {
   const fail = (reason: PhraseError): PhraseCheck => ({ ok: false, reason })
   const cleaned = clean(text)
@@ -20,11 +32,8 @@ export function checkPhrase(text: string, acronym: string, pack: LanguagePack): 
   if (lengthOf(cleaned) > MAX_PHRASE) return fail('longa')
   if (hasBlockedTerm(cleaned, pack)) return fail('bloqueada')
 
-  const counted = all.filter((w) => !isIgnored(w, pack))
-  if (counted.some((w) => !/^\p{L}/u.test(w))) return fail('nao_comeca_com_letra')
-  if (all.length - counted.length > acronym.length) return fail('ignoradas_demais')
-
-  const initials = counted.map((w) => normalize(w)[0]).join('')
-  if (initials !== normalize(acronym)) return fail('iniciais')
+  if (all.some((w) => !/^\p{L}/u.test(w))) return fail('nao_comeca_com_letra')
+  if (!fits(all, normalize(acronym), pack)) return fail('iniciais')
+  if (all.length - acronym.length > acronym.length) return fail('ignoradas_demais')
   return { ok: true, text: cleaned }
 }

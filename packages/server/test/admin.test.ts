@@ -249,7 +249,7 @@ describe('salas e temas', () => {
   test('recusa sala mal preenchida, com o motivo', async () => {
     const { headers } = await entrar()
     const ruins: [Record<string, unknown>, RegExp][] = [
-      [{ nome: 'ab' }, /nome/i], [{ nome: 'Geral' }, /já existe/i], [{ nome: '!!!' }, /nome/i], [{ temas: temas.slice(0, 6) }, /7 temas/],
+      [{ nome: 'ab' }, /nome/i], [{ nome: 'Geral' }, /já existe/i], [{ nome: '!!!' }, /nome/i], [{ temas: temas.slice(0, 5) }, /6 temas/],
       [{ temas: [...temas, 'x'.repeat(81)] }, /tema/i], [{ temas: [...temas, 'que porra é essa'] }, /palavra/i], [{ temas: 'x' }, /./],
       [{ resumo: '' }, /resumo/i], [{ texto: 'x'.repeat(401) }, /texto/i], [{ id: 'nao-existe' }, /existe/i],
     ]

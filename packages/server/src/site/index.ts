@@ -1,7 +1,7 @@
-import { MAX_HUMANS, WRITE_MS } from '@acrotime/game-core'
+import { MAX_HUMANS } from '@acrotime/game-core'
 import { nomeOriginal, temasLigados, type Sala } from '../catalogo'
 import { html, type Html } from './html'
-import { SALAS, type TextoDaSala } from './salas'
+import { ABERTURA, SALAS, type TextoDaSala } from './salas'
 import { LEITURAS } from './textos'
 
 /** Título e exemplos escritos para a sala. Sala criada na administração, ou que mudou de nome, não os tem. */
@@ -18,14 +18,14 @@ interface Pagina {
   oculta?: boolean
 }
 
-const rabisco = html`<svg viewBox="0 0 390 14" class="rabisco" aria-hidden="true" preserveAspectRatio="none"><path d="M4 8C80 2 130 12 200 7S320 3 386 8" fill="none" stroke="#d13a30" stroke-width="4" stroke-linecap="round"/></svg>`
+const rabisco = html`<svg viewBox="0 0 390 14" class="rabisco" aria-hidden="true" preserveAspectRatio="none"><path d="M4 8C80 2 130 12 200 7S320 3 386 8" fill="none" stroke="#ffd400" stroke-width="4" stroke-linecap="round"/></svg>`
 
-const amostra = ({ desafio, dica }: TextoDaSala) => html`
+const amostra = ({ desafio, dica }: Pick<TextoDaSala, 'desafio' | 'dica'>) => html`
 <div class="amostra" data-sigla="${desafio}">
 <div class="letras" role="img" aria-label="Sigla ${[...desafio].join(' ')}">${[...desafio].map((l) => html`<span class="letra">${l}</span>`)}</div>
 <label for="amostra">Escreva uma frase com essas letras</label>
 <input id="amostra" maxlength="120" autocomplete="off" placeholder="${dica.split(' ').slice(0, 3).join(' ')}…">
-<p role="status">“De”, “o”, “que” e afins não contam.</p>
+<p role="status">As letras acendem enquanto você escreve.</p>
 </div>`
 
 const cartoes = (lista: Sala[]) => html`
@@ -41,15 +41,16 @@ const inicio = (salas: Sala[]): Pagina => ({
   amostra: true,
   corpo: html`
 <section class="abre"><div>
-<h1>Quatro letras, uma frase, muita risada</h1>${rabisco}
-<p>Um jogo de siglas ao vivo, com gente de verdade. De graça e sem cadastro.</p>
+<h1>A sigla é nossa. A graça é sua.</h1>${rabisco}
+<p>Crie uma frase com as iniciais de cada letra e com o tema escolhido. Vote na melhor.</p>
+<p class="modelo"><small>Exemplo, com o tema ${ABERTURA.tema}</small><br><b>${ABERTURA.desafio}</b><q>${ABERTURA.dica}</q></p>
 <a class="principal" href="/jogar">Jogar agora</a>
-</div>${amostra(SALAS.geral!)}</section>
+</div>${amostra(ABERTURA)}</section>
 <section><h2>Como funciona</h2>
 <ol class="passos">
-<li>Sai uma sigla e um tema<small>Cada letra é o começo de uma palavra.</small></li>
-<li>Você escreve a sua frase<small>São ${WRITE_MS[0] / 1000} segundos nas primeiras rodadas.</small></li>
-<li>Todo mundo vota na melhor<small>Sem saber de quem é. O autor aparece depois.</small></li>
+<li>Sorteia uma sigla e um tema.</li>
+<li>Escreva a sua frase com as iniciais da sigla.</li>
+<li>Todos votam na melhor, sem saber de quem é.<small>O autor aparece depois.</small></li>
 </ol></section>
 <section><h2>Escolha o assunto</h2>${cartoes(salas)}</section>
 ${exemplos(SALAS.geral!)}`,
@@ -115,7 +116,7 @@ ${p.oculta ? html`<meta name="robots" content="noindex">` : null}
 <meta property="og:url" content="${origin}${path}">
 <meta property="og:image" content="${origin}/cartao.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#fdfdfb">
+<meta name="theme-color" content="#1746a2">
 <link rel="icon" href="/icone.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&amp;family=Patrick+Hand&amp;display=swap">

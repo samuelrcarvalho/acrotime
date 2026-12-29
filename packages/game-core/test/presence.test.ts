@@ -9,17 +9,18 @@ const withPlayers = (...ids: string[]) => {
 }
 
 describe('entrada', () => {
-  test('no sorteio: já escreve nesta rodada', () => {
-    const sim = withPlayers('a', 'b')
-    sim.until('escrita')
+  test('até a metade da escrita: já escreve nesta rodada', () => {
+    const sim = withPlayers('a')
+    sim.advance(22_000)
+    sim.join('b')
     expect(publicState(sim.s, 'b').podeEscrever).toBe(true)
     sim.submit('b')
     expect(sim.got('b', 'frase_aceita')).toHaveLength(1)
   })
 
-  test('na escrita: não escreve, vota nesta rodada e escreve na próxima', () => {
+  test('depois da metade: não escreve, vota nesta rodada e escreve na próxima', () => {
     const sim = withPlayers('a')
-    sim.until('escrita')
+    sim.advance(23_000)
     sim.join('b')
     expect(sim.got('b', 'estado')[0]!.estado.podeEscrever).toBe(false)
     expect(sim.got('a', 'jogadores')).toHaveLength(1)
@@ -35,7 +36,7 @@ describe('entrada', () => {
 
   test('quem só observa a escrita não segura o encerramento antecipado', () => {
     const sim = withPlayers('a')
-    sim.until('escrita')
+    sim.advance(23_000)
     sim.join('b')
     sim.submit('a')
     expect(sim.s.phaseEndsAt).toBe(sim.now + 3000)
@@ -43,13 +44,24 @@ describe('entrada', () => {
 
   test('quem só observa não dispara o encerramento antecipado', () => {
     const sim = withPlayers('a', 'c')
-    sim.until('escrita')
+    sim.advance(23_000)
     sim.join('b')
     const end = sim.s.phaseEndsAt
     sim.disconnect('a')
     sim.disconnect('c')
     expect(sim.s.phaseEndsAt).toBe(end)
     expect(sim.s.paused).toBeNull()
+  })
+
+  test('quem chega a tempo depois de a escrita ser encurtada ganha o prazo normal', () => {
+    const sim = withPlayers('a')
+    const end = sim.s.phaseEndsAt
+    sim.advance(5_000)
+    sim.submit('a')
+    expect(sim.s.phaseEndsAt).toBe(sim.now + 3000)
+    sim.join('b')
+    expect(sim.s.phaseEndsAt).toBe(end)
+    expect(sim.got('b', 'estado')[0]!.estado).toMatchObject({ podeEscrever: true, terminaEm: end })
   })
 
   test('repetida de quem está conectado só reenvia o estado', () => {
@@ -66,27 +78,27 @@ describe('robôs entre rodadas', () => {
     sim.until('escrita')
     sim.join('b')
     expect(sim.bots()).toHaveLength(3)
-    sim.until('sorteio')
+    sim.nextRound()
     expect(sim.bots()).toHaveLength(2)
     sim.join('c')
     sim.join('d')
     sim.join('e')
     sim.playRound('a', 'b', 'c', 'd', 'e')
-    sim.until('sorteio')
+    sim.nextRound()
     expect(sim.bots()).toHaveLength(0)
   })
 
   test('voltam com 0 ponto quando alguém sai de vez', () => {
     const sim = withPlayers('a', 'b', 'c', 'd')
     sim.playRound('a', 'b', 'c', 'd')
-    sim.until('sorteio')
+    sim.nextRound()
     expect(sim.bots()).toHaveLength(0)
     sim.disconnect('d')
     sim.playRound('a', 'b', 'c')
     sim.advance(60_000)
     sim.send({ type: 'tick' })
     expect(sim.player('d')).toBeUndefined()
-    if (sim.s.phase !== 'sorteio') sim.until('sorteio')
+    sim.until('escrita')
     expect(sim.bots().map((p) => p.score)).toEqual([0])
   })
 })
@@ -195,10 +207,10 @@ describe('último humano cai', () => {
     const before = sim.s
     sim.advance(30_000)
     sim.join('a')
-    expect(sim.s).toMatchObject({ phase: 'votacao', phaseEndsAt: sim.now + 15_000, paused: null, phrases: before.phrases })
+    expect(sim.s).toMatchObject({ phase: 'votacao', phaseEndsAt: sim.now + 20_000, paused: null, phrases: before.phrases })
     expect(Object.values(sim.s.botPlan)).toEqual([sim.now + 10_000, sim.now + 10_000, sim.now + 10_000])
     expect(sim.s.votes).toEqual({})
-    expect(sim.got('a', 'retomada')).toEqual([{ tipo: 'retomada', agora: sim.now, terminaEm: sim.now + 15_000 }])
+    expect(sim.got('a', 'retomada')).toEqual([{ tipo: 'retomada', agora: sim.now, terminaEm: sim.now + 20_000 }])
     expect(sim.got('a', 'estado')[0]!.estado.suaFrase).toBe(before.submissions.a!.text)
   })
 
@@ -238,7 +250,7 @@ describe('último humano cai', () => {
     sim.disconnect('a')
     sim.advance(61_000)
     sim.join('a')
-    expect(sim.s).toMatchObject({ round: 1, phase: 'sorteio', paused: null })
+    expect(sim.s).toMatchObject({ round: 1, phase: 'escrita', paused: null })
     expect(sim.player('a').score).toBe(0)
   })
 })
@@ -247,7 +259,7 @@ describe('inatividade', () => {
   test('duas rodadas paradas removem o jogador', () => {
     const sim = withPlayers('a', 'b')
     sim.playRound('a')
-    sim.until('sorteio')
+    sim.nextRound()
     expect(sim.player('b').idleRounds).toBe(1)
     sim.playRound('a')
     sim.tick()
@@ -261,16 +273,16 @@ describe('inatividade', () => {
     sim.playRound('a')
     sim.until('votacao')
     sim.voteOther('b')
-    sim.until('sorteio')
+    sim.nextRound()
     expect(sim.player('b').idleRounds).toBe(0)
   })
 
   test('rodada em que não podia escrever não conta', () => {
     const sim = withPlayers('a')
-    sim.until('escrita')
+    sim.advance(23_000)
     sim.join('b')
     sim.playRound('a')
-    sim.until('sorteio')
+    sim.nextRound()
     expect(sim.player('b').idleRounds).toBe(0)
   })
 

@@ -7,18 +7,18 @@ function humansOnly(...ids: string[]) {
   const sim = new Sim()
   for (const id of ids) sim.join(id)
   sim.s.players = sim.s.players.filter((p) => !p.isBot)
-  sim.until('escrita')
+  sim.s.botPlan = {}
   return sim
 }
 
 test('primeiro humano inicia a partida', () => {
   const sim = new Sim()
   sim.join('a')
-  expect(sim.s).toMatchObject({ round: 1, phase: 'sorteio', phaseEndsAt: sim.now + 3000 })
+  expect(sim.s).toMatchObject({ round: 1, phase: 'escrita', phaseEndsAt: sim.now + 45_000 })
   expect(sim.s.players).toHaveLength(4)
   expect(sim.bots()).toHaveLength(3)
   expect(sim.s.acronym).toHaveLength(4)
-  expect(sim.got('a', 'estado')[0]).toMatchObject({ voceId: 'a', agora: sim.now, estado: { fase: 'sorteio', rodada: 1 } })
+  expect(sim.got('a', 'estado')[0]).toMatchObject({ voceId: 'a', agora: sim.now, estado: { fase: 'escrita', rodada: 1, podeEscrever: true } })
 })
 
 test('sequência, tamanhos e durações da partida inteira', () => {
@@ -27,12 +27,9 @@ test('sequência, tamanhos e durações da partida inteira', () => {
   const lengths: number[] = []
   const writes: number[] = []
   const others: number[][] = []
-  for (let r = 1; r <= 7; r++) {
-    expect(sim.s).toMatchObject({ round: r, phase: 'sorteio' })
+  for (let r = 1; r <= 6; r++) {
+    expect(sim.s).toMatchObject({ round: r, phase: 'escrita' })
     lengths.push(sim.s.acronym.length)
-    const draw = sim.s.phaseEndsAt - sim.now
-    sim.tick()
-    expect(sim.s.phase).toBe('escrita')
     writes.push(sim.s.phaseEndsAt - sim.now)
     sim.submit('a')
     sim.tick()
@@ -41,15 +38,15 @@ test('sequência, tamanhos e durações da partida inteira', () => {
     sim.voteOther('a')
     sim.tick()
     expect(sim.s.phase).toBe('resultado')
-    others.push([draw, vote, sim.s.phaseEndsAt - sim.now])
+    others.push([vote, sim.s.phaseEndsAt - sim.now])
     sim.tick()
   }
-  expect(lengths).toEqual([4, 4, 5, 5, 6, 7, 8])
-  expect(writes).toEqual([45000, 45000, 50000, 50000, 60000, 70000, 80000])
-  expect(others).toEqual(Array(7).fill([3000, 20000, 7000]))
+  expect(lengths).toEqual([4, 4, 6, 6, 8, 8])
+  expect(writes).toEqual([45000, 45000, 60000, 60000, 90000, 90000])
+  expect(others).toEqual([25000, 25000, 30000, 30000, 45000, 45000].map((v) => [v, 7000]))
   expect(sim.s.phase).toBe('podio')
   expect(sim.s.phaseEndsAt - sim.now).toBe(15000)
-  expect(new Set(sim.s.usedThemes).size).toBe(7)
+  expect(new Set(sim.s.usedThemes).size).toBe(6)
 })
 
 describe('escrita', () => {
@@ -86,26 +83,24 @@ describe('escrita', () => {
     expect(sim.s.phaseEndsAt).toBe(sim.now + 3000)
   })
 
-  test('reenvio: vale a última, com novo horário, sem contar de novo', () => {
+  test('a frase enviada é definitiva', () => {
     const sim = humansOnly('a', 'b')
     sim.submit('a', validPhrase(sim.s.acronym, 1))
     expect(sim.got('b', 'progresso')).toEqual([{ tipo: 'progresso', feitos: 1, total: 2 }])
     sim.advance(5000)
-    const second = validPhrase(sim.s.acronym, 2)
-    sim.submit('a', second)
-    expect(sim.got('a', 'frase_aceita')).toEqual([{ tipo: 'frase_aceita', texto: second }])
-    expect(sim.got('b', 'progresso')).toEqual([])
-    expect(sim.s.submissions.a).toEqual({ text: second, at: sim.now })
+    const before = sim.s.submissions.a
+    sim.submit('a', validPhrase(sim.s.acronym, 2))
+    expect(sim.effects).toEqual([{ type: 'send', to: 'a', msg: { tipo: 'erro', codigo: 'ja_enviou' } }])
+    expect(sim.s.submissions.a).toEqual(before)
   })
 
-  test('recusa só para o autor, preservando o envio anterior', () => {
+  test('recusa só para o autor, que ainda pode corrigir', () => {
     const sim = humansOnly('a', 'b')
-    sim.submit('a')
-    const before = sim.s.submissions.a
     sim.submit('a', '123')
     expect(sim.got('a', 'frase_recusada')).toEqual([{ tipo: 'frase_recusada', motivo: 'nao_comeca_com_letra' }])
     expect(sim.seenBy('b')).toEqual([])
-    expect(sim.s.submissions.a).toEqual(before)
+    sim.submit('a')
+    expect(sim.got('a', 'frase_aceita')).toHaveLength(1)
   })
 
   test('ação de robô vencida entra no próximo evento', () => {
@@ -218,7 +213,7 @@ test('tick adiantado não muda de fase', () => {
   sim.join('a')
   sim.advance(1000)
   sim.send({ type: 'tick' })
-  expect(sim.s.phase).toBe('sorteio')
+  expect(sim.s.phase).toBe('escrita')
   expect(nextWakeAt(sim.state)).toBe(sim.s.phaseEndsAt)
   expect(nextWakeAt(null)).toBeNull()
 })
@@ -243,14 +238,14 @@ test('acumulado entre rodadas ignora votos anulados', () => {
 test('pódio só com humano campeão, depois nova partida zerada', () => {
   const sim = new Sim(3)
   sim.join('a')
-  for (let r = 1; r <= 7; r++) sim.playRound('a')
+  for (let r = 1; r <= 6; r++) sim.playRound('a')
   expect(sim.player('a').score).toBeGreaterThan(0)
   sim.tick()
   expect(sim.s).toMatchObject({ phase: 'podio', champions: ['a'] })
   expect(sim.got('a', 'podio')[0]).toMatchObject({ campeoes: ['a'] })
   expect(publicState(sim.s, 'a').campeoes).toEqual(['a'])
   sim.tick()
-  expect(sim.s).toMatchObject({ round: 1, phase: 'sorteio', champions: [] })
+  expect(sim.s).toMatchObject({ round: 1, phase: 'escrita', champions: [] })
   expect(sim.s.players.every((p) => p.score === 0 && p.votesReceived === 0 && p.roundsWon === 0)).toBe(true)
   expect(sim.s.players.filter((p) => !p.isBot).map((p) => p.id)).toEqual(['a'])
 })
@@ -259,7 +254,7 @@ test('estado serializável: ida e volta por JSON não muda o desfecho', () => {
   const run = (serialize: boolean) => {
     const sim = new Sim(9, serialize)
     sim.join('a')
-    for (let r = 1; r <= 7; r++) sim.playRound('a')
+    for (let r = 1; r <= 6; r++) sim.playRound('a')
     return sim.s
   }
   expect(run(true)).toEqual(run(false))
@@ -280,4 +275,40 @@ test('parseClientMsg', () => {
   for (const bad of ['{', '[]', 'null', '1', '{"tipo":"votar"}', '{"tipo":"votar","fraseId":1}', '{"tipo":"x"}', new ArrayBuffer(4), undefined])
     expect(parseClientMsg(bad)).toBeNull()
   expect(parseClientMsg(JSON.stringify({ tipo: 'enviar_frase', texto: 'a'.repeat(2000) }))).toBeNull()
+})
+
+describe('sala aberta antes da mudança de regras', () => {
+  /** Estado gravado pela versão de 7 rodadas, com a tela de sorteio. */
+  const legacy = (round: number, acronym: string) => {
+    const sim = new Sim()
+    sim.join('a')
+    Object.assign(sim.s, { round, acronym, phase: 'sorteio', phaseEndsAt: sim.now + 3000, fullEndsAt: sim.now + 3000, botPlan: {} })
+    delete sim.s.usedAcronyms
+    return sim
+  }
+
+  test.each([[7, 'CMSPTDEB'], [3, 'CMSPT'], [6, 'CMSPTDE']])('rodada %i com a sigla %s vai até o fim', (round, acronym) => {
+    const sim = legacy(round, acronym)
+    sim.until('escrita')
+    expect(sim.s.phaseEndsAt).toBeGreaterThan(sim.now + 40_000)
+    sim.playRound('a')
+    expect(sim.s.phrases).toHaveLength(4)
+    sim.tick()
+    expect(sim.s.phase).toBe(round < 6 ? 'escrita' : 'podio')
+  })
+})
+
+test('com robôs, siglas e frases não se repetem na partida nem na seguinte', () => {
+  const sim = new Sim(5)
+  sim.join('a')
+  const acronyms: string[] = []
+  const phrases: string[] = []
+  for (let r = 1; r <= 12; r++) {
+    sim.playRound('a')
+    acronyms.push(sim.s.acronym.slice(0, 4))
+    phrases.push(...sim.s.phrases.filter((p) => p.authorId !== 'a').map((p) => p.text))
+    if (sim.s.round === 6) sim.until('podio')
+  }
+  expect(new Set(acronyms).size).toBe(12)
+  expect(new Set(phrases).size).toBe(36)
 })

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { botActionAt, botPhrase, botVote, checkNick, checkPhrase, drawAcronym, hasBlockedTerm, isIgnored, normalize } from '../src'
+import { botAcronym, botActionAt, botPhrase, botVote, checkNick, checkPhrase, drawAcronym, hasBlockedTerm, isIgnored, normalize } from '../src'
 import { ptBR } from '../src/lang/pt-br'
 import { seeded } from './helpers'
 
@@ -27,6 +27,39 @@ describe('pacote pt-BR', () => {
   test('nomes de robô', () => {
     expect(new Set(ptBR.botNames).size).toBeGreaterThanOrEqual(12)
     expect(ptBR.botNames.filter((n) => !checkNick(n, ptBR).ok)).toEqual([])
+  })
+})
+
+describe('frases prontas', () => {
+  const { heads, tails } = ptBR.botPhrases
+  const all = [...Object.entries(heads), ...Object.entries(tails)]
+
+  test.each(all)('%s: quatro frases diferentes que fecham a sigla', (acronym, phrases) => {
+    expect(new Set(phrases).size).toBe(4)
+    for (const p of phrases) expect(checkPhrase(p, acronym, ptBR), p).toMatchObject({ ok: true })
+    for (const l of acronym) expect(ptBR.letterWeights).toHaveProperty(l)
+  })
+
+  test('nenhuma se repete em outra sigla, e há siglas de sobra', () => {
+    const phrases = all.flatMap(([, list]) => list)
+    expect(new Set(phrases).size).toBe(phrases.length)
+    expect(Object.keys(heads).length).toBeGreaterThanOrEqual(40)
+    for (const n of [2, 4]) expect(Object.keys(tails).filter((t) => t.length === n).length).toBeGreaterThanOrEqual(10)
+  })
+
+  test('sigla sorteada tem três frases diferentes, sem começo repetido', () => {
+    const rng = seeded(8)
+    for (const n of [4, 6, 8]) {
+      for (let i = 0; i < 300; i++) {
+        const acronym = botAcronym(n, ptBR, rng)
+        expect(acronym).toHaveLength(n)
+        for (const l of acronym) expect(acronym.split(l).length).toBeLessThanOrEqual(3)
+        const taken: string[] = []
+        for (let b = 0; b < 3; b++) taken.push(botPhrase(acronym, ptBR, rng, taken))
+        expect(new Set(taken.map((t) => t.split(' ').slice(0, 4).join(' '))).size, taken.join(' / ')).toBe(3)
+        for (const t of taken) expect(checkPhrase(t, acronym, ptBR), `${acronym}: ${t}`).toEqual({ ok: true, text: t })
+      }
+    }
   })
 })
 

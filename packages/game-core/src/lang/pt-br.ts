@@ -1,3 +1,4 @@
+import { ptBRPhrases } from './pt-br-phrases'
 import { ptBRUniverses } from './pt-br-universes'
 import { ptBRWords } from './pt-br-words'
 import type { LanguagePack } from './types'
@@ -71,6 +72,7 @@ export const ptBR: LanguagePack = {
     'O que está escondido embaixo da cama',
   ],
   universes: ptBRUniverses,
+  botPhrases: ptBRPhrases,
   botWords: ptBRWords,
   botMolds: {
     4: [['s', 'a', 'v', 's'], ['s', 'v', 's', 'a']],

@@ -26,6 +26,9 @@ const phraseFor = (acronym: string) => {
   return text
 }
 
+/** Sigla da rodada em andamento: a partida já abre na escrita. */
+const siglaDe = async (room: RoomStub) => (await stateOf(room))!.acronym
+
 async function enter(name: string, nick = name) {
   const { cookie, userId } = await login(name, nick)
   const socket = await connect(cookie)
@@ -33,7 +36,7 @@ async function enter(name: string, nick = name) {
   return { cookie, userId, socket, hello, room: await roomOf(userId) }
 }
 
-/** Avança até a fase pedida e devolve a mensagem dela. */
+/** Avança até a próxima vez da fase pedida e devolve a mensagem dela. */
 async function until(room: RoomStub, socket: TestSocket, fase: string) {
   for (let i = 0; i < 6; i++) {
     expect(await runDurableObjectAlarm(room)).toBe(true)
@@ -53,15 +56,19 @@ test('duas pessoas jogam a partida inteira e a sala segue para outra', async () 
   const a = await enter('ana')
   const b = await enter('bia')
   expect(b.hello.estado.jogadores.filter((j) => !j.robo).map((j) => j.apelido)).toEqual(['ana', 'bia'])
-  for (let round = 1; round <= 7; round++) {
+  for (let round = 1; round <= 6; round++) {
+    const sigla = await siglaDe(a.room)
     for (const fase of ['escrita', 'votacao', 'resultado']) {
-      await runDurableObjectAlarm(a.room)
+      if (fase !== 'escrita') await runDurableObjectAlarm(a.room)
       for (const p of [a, b]) {
-        let msg = await p.socket.next('fase')
-        while (msg.fase !== fase) msg = await p.socket.next('fase')
-        expect(msg.rodada).toBe(round)
+        // A escrita da 1ª rodada começou antes de eles entrarem.
+        if (fase !== 'escrita' || round > 1) {
+          let msg = await p.socket.next('fase')
+          while (msg.fase !== fase) msg = await p.socket.next('fase')
+          expect(msg.rodada).toBe(round)
+        }
         if (fase === 'escrita') {
-          p.socket.send({ tipo: 'enviar_frase', texto: phraseFor(msg.sigla) })
+          p.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
           await p.socket.next('frase_aceita')
         }
         if (fase === 'votacao') {
@@ -80,12 +87,12 @@ test('duas pessoas jogam a partida inteira e a sala segue para outra', async () 
   expect(pa.campeoes.length).toBeGreaterThan(0)
   expect(pa).toEqual(pb)
   await runDurableObjectAlarm(a.room)
-  expect(await a.socket.next('fase')).toMatchObject({ fase: 'sorteio', rodada: 1 })
+  expect(await a.socket.next('fase')).toMatchObject({ fase: 'escrita', rodada: 1 })
 })
 
 test('dorme no meio da escrita e acorda sabendo de tudo', async () => {
   const a = await enter('ana')
-  const { sigla } = await until(a.room, a.socket, 'escrita')
+  const sigla = await siglaDe(a.room)
   await evictDurableObject(a.room)
   a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
   await a.socket.next('frase_aceita')
@@ -109,7 +116,6 @@ test('segunda aba substitui a primeira sem derrubar o jogador', async () => {
 describe('queda do único jogador', () => {
   const dropped = async () => {
     const a = await enter('ana')
-    await until(a.room, a.socket, 'escrita')
     a.socket.close()
     await vi.waitFor(async () => expect((await stateOf(a.room))!.paused).not.toBeNull())
     return a
@@ -140,7 +146,7 @@ describe('queda do único jogador', () => {
 
 test('mensagens inválidas dão erro e a sala continua viva', async () => {
   const a = await enter('ana')
-  const { sigla } = await until(a.room, a.socket, 'escrita')
+  const sigla = await siglaDe(a.room)
   for (const bad of ['{', '[]', new ArrayBuffer(8), 'x'.repeat(5000)]) {
     a.socket.raw(bad)
     expect((await a.socket.next('erro')).codigo).toBe('mensagem_invalida')
@@ -194,7 +200,7 @@ test('apelido fora do ASCII chega intacto', async () => {
 test('só mexe no alarme quando o horário muda', async () => {
   const a = await enter('ana')
   const b = await enter('bia')
-  const { sigla } = await until(a.room, a.socket, 'escrita')
+  const sigla = await siglaDe(a.room)
   const spy = await runInDurableObject(a.room, (_, ctx) => vi.spyOn(ctx.storage, 'setAlarm'))
   a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
   await a.socket.next('frase_aceita')
@@ -206,7 +212,6 @@ test('só mexe no alarme quando o horário muda', async () => {
 
 test('mensagem que não muda nada não grava', async () => {
   const a = await enter('ana')
-  await until(a.room, a.socket, 'escrita')
   // Sem robôs pendentes, só a mensagem poderia mudar o estado.
   await runInDurableObject(a.room, (room) => {
     const { state } = (room as unknown as { saved: { state: MatchState } }).saved
@@ -223,7 +228,7 @@ test('mensagem que não muda nada não grava', async () => {
 test('quem dispara mensagens é freado, mesmo reconectando, e os outros seguem jogando', async () => {
   const a = await enter('ana')
   const b = await enter('bia')
-  const { sigla } = await until(a.room, a.socket, 'escrita')
+  const sigla = await siglaDe(a.room)
   const spy = await runInDurableObject(a.room, (_, ctx) => vi.spyOn(ctx.storage, 'put'))
   const flood = (s: TestSocket) => {
     for (let i = 0; i < 100; i++) s.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) + '!'.repeat(i % 5) })
@@ -290,7 +295,7 @@ describe('salas temáticas', () => {
     // Dormir e acordar não faz a sala esquecer o universo.
     await evictDurableObject(room)
     await until(room, socket, 'resultado')
-    const next = await until(room, socket, 'sorteio')
+    const next = await until(room, socket, 'escrita')
     expect(next.universo).toBe(universe.name)
     expect(universe.themes).toContain(next.tema)
   })
@@ -348,7 +353,7 @@ describe('conversa', () => {
 
   test('para na votação e volta no resultado', async () => {
     const a = await enter('ana')
-    const { sigla } = await until(a.room, a.socket, 'escrita')
+    const sigla = await siglaDe(a.room)
     a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
     // Todos escreveram: a mesma fase é anunciada de novo, com o fim antecipado.
     expect((await a.socket.next('fase')).fase).toBe('escrita')
@@ -371,7 +376,7 @@ describe('conversa', () => {
 
   test('freia quem dispara, sem gastar a folga das frases', async () => {
     const a = await enter('ana')
-    const { sigla } = await until(a.room, a.socket, 'escrita')
+    const sigla = await siglaDe(a.room)
     for (let i = 0; i < 40; i++) talk(a.socket, `spam ${i}`)
     expect((await a.socket.next('conversa_recusada')).motivo).toBe('muitas')
     a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })

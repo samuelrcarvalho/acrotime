@@ -26,13 +26,13 @@ const CORES = ['#ffb3c7', '#a9e5a0', '#a8d0ff', '#ffd84d', '#d3b8ff', '#ffbd85',
 /** Gente tem rosto redondo; robô, cabeça quadrada com antena. */
 export function rosto({ lugar, robo }) {
   const cor = CORES[lugar % CORES.length]
-  const traco = { stroke: '#1d2b64', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
+  const traco = { stroke: '#12307a', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
   const partes = robo
     ? [
         s('path', { d: 'M20 9V4', ...traco }),
         s('circle', { cx: 20, cy: 4, r: 2.5, fill: '#e2483d' }),
         s('rect', { x: 5, y: 9, width: 30, height: 27, rx: 4, fill: cor, ...traco }),
-        s('path', { d: 'M12 17h5v5h-5zM23 17h5v5h-5z', fill: '#1d2b64' }),
+        s('path', { d: 'M12 17h5v5h-5zM23 17h5v5h-5z', fill: '#12307a' }),
         s('path', { d: 'M13 29h14', ...traco, 'stroke-dasharray': '2 4' }),
       ]
     : [
@@ -45,7 +45,13 @@ export function rosto({ lugar, robo }) {
 
 export const rabisco = () =>
   s('svg', { viewBox: '0 0 390 14', class: 'rabisco', 'aria-hidden': 'true', preserveAspectRatio: 'none' },
-    s('path', { d: 'M4 8C80 2 130 12 200 7S320 3 386 8', fill: 'none', stroke: '#d13a30', 'stroke-width': 4, 'stroke-linecap': 'round' }))
+    s('path', { d: 'M4 8C80 2 130 12 200 7S320 3 386 8', fill: 'none', stroke: '#ffd400', 'stroke-width': 4, 'stroke-linecap': 'round' }))
+
+/** Sino do aviso sonoro, riscado quando está desligado. */
+export const sino = (ligado) =>
+  s('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' },
+    s('path', { d: 'M6 23c3-3 2-6 3-11 1-4 4-6 7-6s6 2 7 6c1 5 0 8 3 11zM13 26q3 4 6 0', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+    !ligado && s('path', { d: 'M5 5 27 28', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round' }))
 
 /** Papel picado do pódio. */
 export const confete = () =>

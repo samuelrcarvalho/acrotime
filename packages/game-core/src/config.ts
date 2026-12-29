@@ -5,12 +5,11 @@ export const CHAT_HISTORY = 30
 export const MIN_NICK = 3
 export const MAX_NICK = 16
 
-export const TOTAL_ROUNDS = 7
-/** Por rodada, da 1ª à 7ª. */
-export const ACRONYM_LENGTHS = [4, 4, 5, 5, 6, 7, 8] as const
-export const WRITE_MS = [45_000, 45_000, 50_000, 50_000, 60_000, 70_000, 80_000] as const
-export const DRAW_MS = 3_000
-export const VOTE_MS = 20_000
+export const TOTAL_ROUNDS = 6
+/** Por rodada, da 1ª à 6ª. */
+export const ACRONYM_LENGTHS = [4, 4, 6, 6, 8, 8] as const
+export const WRITE_MS = [45_000, 45_000, 60_000, 60_000, 90_000, 90_000] as const
+export const VOTE_MS = [25_000, 25_000, 30_000, 30_000, 45_000, 45_000] as const
 export const RESULT_MS = 7_000
 export const PODIUM_MS = 15_000
 /** Quanto a fase ainda dura depois que todos já agiram. */

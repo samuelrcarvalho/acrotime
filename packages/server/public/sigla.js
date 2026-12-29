@@ -20,27 +20,44 @@ const palavras = (texto) =>
 
 const inicial = (palavra) => palavra.normalize('NFD')[0].toUpperCase()
 
+/**
+ * Casa as palavras com a sigla, na ordem. Palavrinha pode valer letra ou ser pulada, o que ajudar.
+ * Devolve as palavras que fecharam cada letra e a primeira que não coube, se houver.
+ */
+function casar(todas, letras) {
+  // Para cada quantidade de letras fechadas, as palavras usadas até ali.
+  let caminhos = new Map([[0, []]])
+  for (const palavra of todas) {
+    const novos = new Map(IGNORADAS.includes(palavra.toLowerCase()) ? caminhos : [])
+    for (const [n, usadas] of caminhos)
+      if (letras[n] === inicial(palavra) && !novos.has(n + 1)) novos.set(n + 1, [...usadas, palavra])
+    if (novos.size === 0) {
+      const abertos = [...caminhos.keys()].filter((n) => n < letras.length)
+      return { usadas: caminhos.get(abertos.length > 0 ? Math.max(...abertos) : letras.length), intrusa: palavra }
+    }
+    caminhos = novos
+  }
+  return { usadas: caminhos.get(Math.max(...caminhos.keys())), intrusa: null }
+}
+
 export function lerFrase(texto, sigla) {
   const letras = [...sigla]
   const todas = palavras(texto)
-  const contam = todas.filter((p) => !IGNORADAS.includes(p.toLowerCase()))
-  const erro = contam.findIndex((p, i) => inicial(p) !== letras[i])
-  const certas = erro < 0 ? contam.length : erro
-  const demais = todas.length - contam.length > letras.length
+  const { usadas, intrusa } = casar(todas, letras)
+  const certas = usadas.length
+  const demais = todas.length - letras.length > letras.length
   const pecas = letras.map((letra, i) => ({
     letra,
-    palavra: contam[i] ?? '',
-    estado: i < certas ? 'certa' : i === erro ? 'errada' : 'vazia',
+    palavra: usadas[i] ?? (i === certas && intrusa ? intrusa : ''),
+    estado: i < certas ? 'certa' : i === certas && intrusa ? 'errada' : 'vazia',
   }))
-  const pronta = erro < 0 && contam.length === letras.length && !demais
+  const pronta = !intrusa && certas === letras.length && !demais
   const falta = pronta
     ? 'Fechou a sigla. Pode enviar!'
-    : erro >= letras.length
-      ? 'Tem palavra sobrando.'
-      : erro >= 0
-        ? `Aqui precisa de uma palavra com ${letras[erro]}.`
-        : certas < letras.length
-          ? `Falta uma palavra com ${letras[certas]}. "De", "o", "que" e afins não contam.`
-          : 'Tem palavrinhas demais ("de", "o", "que"...).'
+    : intrusa
+      ? certas === letras.length ? 'Tem palavra sobrando.' : `Aqui precisa de uma palavra com ${letras[certas]}.`
+      : certas < letras.length
+        ? `Falta uma palavra com ${letras[certas]}.`
+        : 'Tem palavrinhas demais ("de", "o", "que"...).'
   return { pecas, pronta, falta }
 }

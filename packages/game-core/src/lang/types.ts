@@ -8,6 +8,12 @@ export interface Universe {
   themes: string[]
 }
 
+/** Frases prontas dos robôs, pela sigla que fecham. Um final cabe depois de qualquer começo. */
+export interface BotPhrases {
+  heads: Record<string, string[]>
+  tails: Record<string, string[]>
+}
+
 /** Tudo que muda de um idioma para outro. Um idioma novo é só um novo objeto destes. */
 export interface LanguagePack {
   code: string
@@ -17,6 +23,8 @@ export interface LanguagePack {
   /** Temas do dia a dia, sem universo. */
   themes: string[]
   universes: Universe[]
+  botPhrases: BotPhrases
+  /** Palavras soltas: só para sigla sem frase pronta. */
   botWords: Record<string, Record<WordClass, string[]>>
   /** Moldes de frase por tamanho de sigla. */
   botMolds: Record<number, WordClass[][]>

@@ -3,6 +3,7 @@ import type { LanguagePack } from './lang/types'
 import type { ServerMsg } from './protocol'
 import type { Phrase, PhraseResult } from './score'
 
+/** 'sorteio' não existe mais: só aparece em sala que já estava aberta na versão anterior. */
 export type PhaseName = 'sorteio' | 'escrita' | 'votacao' | 'resultado' | 'podio'
 
 export interface Player {
@@ -31,6 +32,8 @@ export interface MatchState {
   /** Nome do universo do tema; null em tema do dia a dia. */
   universe: string | null
   usedThemes: string[]
+  /** Siglas recentes, desta partida e da anterior. Ausente em sala da versão anterior. */
+  usedAcronyms?: string[]
   players: Player[]
   submissions: Record<string, { text: string; at: number }>
   /** Já embaralhadas; os ids não revelam o autor. */

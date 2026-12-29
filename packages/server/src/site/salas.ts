@@ -18,6 +18,9 @@ export interface TextoDaSala {
   exemplos: Exemplo[]
 }
 
+/** Exemplo da página inicial. */
+export const ABERTURA = { desafio: 'ACRO', tema: 'Jogo on-line', dica: 'Acrotime: Criamos rápido, oba!' }
+
 /** Texto de cada sala, pelo id do universo. Os temas vêm do pacote do idioma. */
 export const SALAS: Record<string, TextoDaSala> = {
   geral: {
