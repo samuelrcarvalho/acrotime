@@ -185,6 +185,7 @@ nome, visual ou conteúdo de jogos existentes.
   denuncia não escolhe nem altera a prova. Uma denúncia aberta por par de pessoas. Some após 90 dias
   (tarefa diária). A tela não mostra quem denunciou.
 - Bloqueio: vale para a pessoa, não para a rede. Fecha a conexão (código 4003) e recusa a volta.
+  A sala confere de novo logo após a entrada e a cada troca de fase.
   Sem conta, quem apaga os dados do navegador consegue entrar com outro acesso.
 - `/admin`: entrada com Google só para os e-mails do segredo `ADMIN_EMAILS`, conferidos a cada pedido.
   Cookie próprio, 12 horas, restrito a `/api/admin`. O repositório é público: e-mails nunca no código.

@@ -1,12 +1,12 @@
 import { env } from 'cloudflare:workers'
-import { createScheduledController } from 'cloudflare:test'
+import { createScheduledController, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { exportJWK, generateKeyPair, createLocalJWKSet, SignJWT } from 'jose'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import worker from '../src/index'
 import { adminFromGoogle } from '../src/admin'
 import { esquecerCatalogo } from '../src/catalogo'
 import { createSession } from '../src/auth'
-import { call, connect, cookieOf, login, openSocket, ORIGIN } from './helpers'
+import { call, connect, cookieOf, login, openSocket, ORIGIN, TestSocket } from './helpers'
 
 const ADMIN = 'chefe@teste.local'
 const temas = Array.from({ length: 8 }, (_, i) => `Tema de cozinha ${i}`)
@@ -122,6 +122,61 @@ describe('denúncia e bloqueio', () => {
 
     expect((await call('POST', '/api/admin/desbloquear', { headers, body: { usuarioId: b.userId } })).status).toBe(204)
     expect((await openSocket({ cookie: b.cookie })).status).toBe(101)
+  })
+
+  describe('ninguém bloqueado escapa', () => {
+    const gravar = (id: string) =>
+      env.DB.prepare("INSERT INTO bloqueios (usuario_id, apelido, criado_em, criado_por) VALUES (?, 'X', 1, 'teste')").bind(id).run()
+    const salaDe = async (id: string) => {
+      const [nome] = await env.LOBBY.get(env.LOBBY.idFromName('pt-BR')).roomsOf(id)
+      return env.ROOM.get(env.ROOM.idFromName(nome!))
+    }
+
+    test('bloqueio gravado depois da primeira conferência, no meio da entrada', async () => {
+      const { userId } = await login('apressado')
+      await gravar(userId)
+      const nome = await env.LOBBY.get(env.LOBBY.idFromName('pt-BR')).assign(userId)
+      const headers = { upgrade: 'websocket', 'x-sala': nome, 'x-usuario': userId, 'x-apelido': 'apressado' }
+      const res = await env.ROOM.get(env.ROOM.idFromName(nome)).fetch('https://sala/', { headers })
+      expect(await new TestSocket(res.webSocket!).closed).toBe(4003)
+    })
+
+    test('mensagem de conexão já encerrada é ignorada', async () => {
+      const a = await login('ouvinte')
+      const b = await login('teimoso')
+      const sa = await connect(a.cookie)
+      await connect(b.cookie)
+      const sala = await salaDe(b.userId)
+      await runInDurableObject(sala, async (room, ctx) => {
+        const ws = ctx.getWebSockets(b.userId)[0]!
+        await room.block(b.userId)
+        await room.webSocketMessage(ws, JSON.stringify({ tipo: 'conversar', texto: 'ainda estou aqui' }))
+      })
+      sa.send({ tipo: 'conversar', texto: 'silêncio' })
+      const vistas: string[] = []
+      while (!vistas.includes('silêncio')) vistas.push(...(await sa.next('conversa')).mensagens.map((m) => m.texto))
+      expect(vistas).not.toContain('ainda estou aqui')
+    })
+
+    test('se a retirada falhou, a próxima troca de fase tira', async () => {
+      const { cookie, userId } = await login('sobrevivente')
+      const s = await connect(cookie)
+      await gravar(userId)
+      await runDurableObjectAlarm(await salaDe(userId))
+      expect(await s.closed).toBe(4003)
+    })
+
+    test('falha ao retirar não vira erro para o administrador', async () => {
+      const { b, sa } = await denunciar()
+      await sa.next('denuncia_recebida')
+      const { headers } = await entrar()
+      const { id } = (await painel(headers)).denuncias.find((d: any) => d.denunciadoId === b.userId)
+      const quebrado = { ...env, LOBBY: { idFromName: () => { throw new Error('fora') } } as unknown as Env['LOBBY'] }
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      expect((await call('POST', '/api/admin/denuncias', { headers, env: quebrado, body: { id, acao: 'bloquear' } })).status).toBe(204)
+      vi.restoreAllMocks()
+      expect((await openSocket({ cookie: b.cookie })).status).toBe(403)
+    })
   })
 
   test('arquivar só tira da lista', async () => {

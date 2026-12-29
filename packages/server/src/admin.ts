@@ -58,10 +58,15 @@ async function entrar(req: Request, env: Env, body: Record<string, unknown>): Pr
 
 const LANG = 'pt-BR'
 
-/** Fecha a conexão de quem foi bloqueado, em qualquer sala. O bloqueio já está gravado, então não volta. */
+/** Fecha a conexão de quem foi bloqueado, em qualquer sala. Se falhar, a sala tira a pessoa na próxima troca de fase. */
 async function tirarDoJogo(env: Env, usuarioId: string): Promise<void> {
-  const nomes = await env.LOBBY.get(env.LOBBY.idFromName(LANG)).roomsOf(usuarioId)
-  await Promise.all(nomes.map((nome) => env.ROOM.get(env.ROOM.idFromName(nome)).block(usuarioId)))
+  try {
+    const nomes = await env.LOBBY.get(env.LOBBY.idFromName(LANG)).roomsOf(usuarioId)
+    const saidas = await Promise.allSettled(nomes.map((nome) => env.ROOM.get(env.ROOM.idFromName(nome)).block(usuarioId)))
+    for (const s of saidas) if (s.status === 'rejected') throw s.reason
+  } catch (error) {
+    console.error('falha ao retirar a pessoa bloqueada', error)
+  }
 }
 
 /** Tudo em /api/admin/. Quem chama já recusou escrita vinda de outro site. */

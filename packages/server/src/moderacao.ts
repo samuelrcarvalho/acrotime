@@ -47,6 +47,16 @@ export async function estaBloqueado(db: D1Database, usuarioId: string): Promise<
   return (await db.prepare('SELECT 1 FROM bloqueios WHERE usuario_id = ?').bind(usuarioId).first()) !== null
 }
 
+/** Quais destas pessoas estão bloqueadas. */
+export async function quaisBloqueados(db: D1Database, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return []
+  const { results } = await db
+    .prepare(`SELECT usuario_id AS id FROM bloqueios WHERE usuario_id IN (${ids.map(() => '?').join(', ')})`)
+    .bind(...ids)
+    .all<{ id: string }>()
+  return results.map((r) => r.id)
+}
+
 /** Devolve quem foi denunciado, ou null se a denúncia não está mais aberta. */
 export async function arquivar(db: D1Database, id: string, email: string, agora: number): Promise<string | null> {
   const linha = await db

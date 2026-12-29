@@ -5,7 +5,7 @@ import {
 } from '@acrotime/game-core'
 import { GERAL, lerCatalogo, pacoteDe } from './catalogo'
 import { parseRoomName } from './lobby'
-import { guardarDenuncia } from './moderacao'
+import { guardarDenuncia, quaisBloqueados } from './moderacao'
 
 export const CLOSE_REPLACED = 4001
 export const CLOSE_IDLE = 4002
@@ -66,10 +66,14 @@ export class Room extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [userId])
     await this.apply({ type: 'join', playerId: userId, nick })
     if (this.saved.chat.length > 0) this.send(server, { tipo: 'conversa', mensagens: this.saved.chat, anteriores: true })
+    // De novo, já com a conexão aceita: um bloqueio gravado no meio da entrada não escapa.
+    await this.evictBlocked([userId])
     return new Response(null, { status: 101, webSocket: client })
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // Um cliente alterado pode continuar mandando depois de ser desligado.
+    if (ws.readyState !== WebSocket.OPEN) return
     const playerId = this.playerOf(ws)
     const msg = parseClientMsg(raw)
     if (msg?.tipo === 'conversar') return this.talk(ws, playerId, msg.texto)
@@ -95,6 +99,7 @@ export class Room extends DurableObject<Env> {
     // O alarme pode tocar alguns milissegundos antes; ele sempre avança a fase que o agendou.
     const now = Math.max(Date.now(), nextWakeAt(this.saved.state) ?? 0)
     this.saved.alarmAt = null
+    await this.evictBlocked(humanIds(this.saved.state))
     await this.apply({ type: 'tick' }, now)
   }
 
@@ -149,6 +154,16 @@ export class Room extends DurableObject<Env> {
   async block(userId: string): Promise<void> {
     this.saved.chat = this.saved.chat.filter((m) => m.autorId !== userId)
     for (const ws of this.ctx.getWebSockets(userId)) ws.close(CLOSE_BLOCKED, 'bloqueado')
+    await this.apply({ type: 'disconnect', playerId: userId })
+  }
+
+  private async evictBlocked(ids: string[]) {
+    try {
+      for (const id of await quaisBloqueados(this.env.DB, ids)) await this.block(id)
+    } catch (error) {
+      // O jogo segue; a próxima troca de fase confere de novo.
+      console.error('falha ao conferir bloqueios', error)
+    }
   }
 
   private async gone(ws: WebSocket) {
