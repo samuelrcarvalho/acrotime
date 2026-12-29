@@ -4,6 +4,10 @@ declare namespace Cloudflare {
     ASSETS: Fetcher
     LOBBY: DurableObjectNamespace<import('./lobby').Lobby>
     ROOM: DurableObjectNamespace<import('./room').Room>
+    /** Entradas e conexões por minuto, por rede. */
+    LIMITE_ENTRADAS: RateLimit
+    LIMITE_CONEXOES: RateLimit
+    /** Sem ele, a entrada com Google fica desligada. */
     GOOGLE_CLIENT_ID?: string
     /** Segredo que assina as sessões; mínimo de 32 caracteres. */
     SESSION_SECRET?: string

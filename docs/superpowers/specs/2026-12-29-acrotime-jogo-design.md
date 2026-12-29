@@ -20,7 +20,7 @@ nome, visual ou conteúdo de jogos existentes.
 
 **Objetivos do MVP**
 - Partida completa jogável em tempo real, em português (pt-BR). [decidido]
-- Entrar com Google. [decidido]
+- Entrar só com um nome, sem login; o Google fica pronto, mas desligado. [decidido na publicação]
 - Entrada imediata numa sala pública; robôs completam quando falta gente. [decidido]
 - Rodar no Cloudflare, de preferência dentro do plano gratuito. [decidido]
 - Regras do jogo isoladas e prontas para receber o inglês em seguida e servir aos apps
@@ -193,6 +193,8 @@ Tudo em TypeScript, num repositório só, com três pacotes:
    - **Login**: o cliente obtém do Google um token de identidade; o Worker confere a
      assinatura e emite a própria sessão. Usuários ficam numa tabela D1 (identificador
      do Google, apelido, data de criação). Nada mais é guardado sobre o jogador.
+     Por enquanto quem entra só escolhe um nome: recebe um código aleatório no lugar do
+     identificador do Google e a mesma sessão. Entradas e conexões têm limite por rede.
    - **Cliente web mínimo** servido pelo mesmo Worker, só para jogar e testar.
 
 - Apelido: no primeiro acesso o jogador escolhe um apelido de 3 a 16 caracteres; o nome

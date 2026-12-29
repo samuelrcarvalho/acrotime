@@ -10,8 +10,8 @@ const MOTIVOS = {
   nao_comeca_com_letra: 'Toda palavra precisa começar com letra.',
   ignoradas_demais: 'Tem palavrinhas demais ("de", "o", "que"...).',
   iniciais: 'As iniciais não formam a sigla. "De", "o", "que" e afins não contam.',
-  tamanho: 'O apelido precisa ter de 3 a 16 caracteres.',
-  bloqueado: 'Esse apelido não é aceito.',
+  tamanho: 'O nome precisa ter de 3 a 16 caracteres.',
+  bloqueado: 'Esse nome não é aceito.',
 }
 const ERROS = {
   mensagem_invalida: 'O servidor não entendeu a mensagem.',
@@ -73,26 +73,23 @@ const exemplo = () =>
       h('span', { className: 'fraco' }, 'Desculpa para chegar atrasado'),
       h('strong', {}, 'Perdi a Chave no Miolo do Gato')))
 
+/** Primeira tela: basta um nome. A entrada com Google só aparece se estiver ligada no servidor. */
 async function showLogin() {
-  const config = await (await api('GET', '/api/config')).json()
   const google = h('div')
   const error = h('p', { role: 'alert' })
-  const entrar = h('div', { className: 'entrar' }, google, error)
   mostrar(
     h('div', { className: 'apresenta' }, logo(), h('p', { className: 'chamada' }, 'Sai uma sigla e um tema. Você inventa a frase, todo mundo vota, e a melhor leva a rodada.'),
     exemplo()),
-    entrar,
-  )
-  if (config.loginDev)
-    entrar.append(
-      textForm('Nome (login de desenvolvimento)', 'Entrar', async (nome) => {
-        const res = await api('POST', '/auth/dev', { nome })
-        if (!res.ok) return 'Não foi possível entrar.'
-        proceed(await res.json())
+    h('div', { className: 'entrar' },
+      textForm('Seu nome', 'Jogar', async (apelido) => {
+        const res = await api('POST', '/auth/anonimo', { apelido })
+        if (res.ok) return play()
+        if (res.status === 429) return 'Muita gente entrou por essa rede agora. Espere um minuto e tente de novo.'
+        return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível entrar. Tente de novo.'
       }),
-    )
-  if (!config.googleClientId && !config.loginDev)
-    entrar.prepend(h('p', { className: 'recado' }, 'O jogo abre em breve: falta ligar a entrada com Google.'))
+      google, error),
+  )
+  const config = await (await api('GET', '/api/config')).json()
   if (config.googleClientId) {
     const script = h('script', { src: 'https://accounts.google.com/gsi/client', async: true })
     script.onload = () => {
@@ -174,6 +171,18 @@ function connect() {
 
 function showStopped(text) {
   mostrar(logo(), h('p', {}, text), h('button', { className: 'principal', onclick: play }, 'Voltar ao jogo'))
+}
+
+/** Sai de vez: o próximo nome é outro jogador. */
+async function trocarNome() {
+  if (!confirm('Trocar de nome tira você desta partida e zera seus pontos. Quer trocar?')) return
+  const res = await api('POST', '/auth/sair').catch(() => null)
+  if (!res?.ok) return avisar('Não foi possível trocar o nome. Tente de novo.', true)
+  const socket = ws
+  ws = null
+  game = null
+  socket?.close(1000)
+  showLogin()
 }
 
 const send = (msg) => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify(msg))
@@ -377,9 +386,10 @@ function drawPlayers() {
         h('span', { className: 'info' },
           h('span', { className: 'quem' }, j.id === me ? 'você' : j.robo ? 'robô' : j.conectado ? '' : 'caiu'),
           h('span', { className: 'pts' }, h('b', {}, String(j.pontos)), ' pts'))))),
+    h('button', { className: 'trocar', type: 'button', onclick: trocarNome }, 'Não é você? Trocar nome'),
   )
   // Sala cheia no celular: a fila rola para o lado, então começa mostrando você.
-  const fila = placar.lastChild
+  const fila = placar.querySelector('ol')
   const eu = fila.children[sorted.findIndex((j) => j.id === me)]
   if (eu) fila.scrollLeft = eu.offsetLeft - (fila.clientWidth - eu.offsetWidth) / 2
 }

@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Abra http://localhost:8787. O login de desenvolvimento pede só um nome; para jogar com duas
+Abra http://localhost:8787. Basta digitar um nome; para jogar com duas
 pessoas, use dois perfis de navegador (ou uma janela anônima) com nomes diferentes.
 
 ## Testar
@@ -32,7 +32,8 @@ npm run typecheck
 - `packages/server`: Worker (`index.ts`), Recepção (`lobby.ts`), Sala (`room.ts`), login e a
   tela mínima em `public/`.
 
-`DEV_LOGIN` só pode existir na sua máquina. Em produção o login é com Google e exige
-`GOOGLE_CLIENT_ID` e o segredo `SESSION_SECRET` (32 caracteres ou mais).
+A entrada pede só um nome. Em produção ela exige o segredo `SESSION_SECRET` (32 caracteres ou
+mais). O login com Google existe, mas está desligado: para religar, defina `GOOGLE_CLIENT_ID`
+em `wrangler.jsonc`. `DEV_LOGIN` serve aos testes e só pode existir na sua máquina.
 
 Desenho e plano: `docs/superpowers/`.

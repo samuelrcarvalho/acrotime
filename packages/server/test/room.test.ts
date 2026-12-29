@@ -256,6 +256,14 @@ describe('porta de entrada', () => {
     expect((await openSocket({ cookie, origin: ORIGIN })).status).toBe(101)
   })
 
+  test('freia quem abre conexões sem parar', async () => {
+    const { cookie } = await login('ana')
+    const status: number[] = []
+    for (let i = 0; i < 80; i++) status.push((await openSocket({ cookie, 'cf-connecting-ip': '203.0.113.9' })).status)
+    expect(status.slice(0, 30)).toEqual(Array(30).fill(101))
+    expect(status).toContain(429)
+  })
+
   test('identidade enviada pelo cliente é descartada', async () => {
     const { cookie, userId } = await login('ana')
     const res = await openSocket({ cookie, 'x-usuario': 'outra', 'x-apelido': 'Outra', 'x-sala': 'pt-BR:minha' })

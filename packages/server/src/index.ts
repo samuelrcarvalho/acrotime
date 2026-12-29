@@ -1,6 +1,6 @@
 import { checkNick, getPack } from '@acrotime/game-core'
 import { createSession, googleKeys, isUsableSecret, readSession, sessionCookie, verifyGoogleToken } from './auth'
-import { findOrCreateUser, getUser, setNick, type User } from './users'
+import { createGuest, findOrCreateUser, getUser, setNick, type User } from './users'
 
 /** Único idioma do MVP. */
 const LANG = 'pt-BR'
@@ -25,32 +25,54 @@ async function readField(req: Request, field: string): Promise<string | null> {
   }
 }
 
+/** Rede de quem chama. Em IPv6 é o /64, porque uma casa troca de endereço à vontade dentro dele. */
+function networkOf(ip: string): string {
+  if (!ip.includes(':')) return ip
+  const groups = ip.split('::')[0]!.split(':')
+  return Array.from({ length: 4 }, (_, i) => groups[i] || '0').join(':')
+}
+
+/** A Cloudflare sempre informa o endereço; sem ele (testes) não há o que limitar. */
+async function overLimit(req: Request, limiter: RateLimit): Promise<boolean> {
+  const ip = req.headers.get('cf-connecting-ip')
+  return ip !== null && !(await limiter.limit({ key: networkOf(ip) })).success
+}
+
 async function currentUser(req: Request, env: Env): Promise<User | null> {
   const id = await readSession(req, env.SESSION_SECRET)
   return id ? getUser(env.DB, id) : null
 }
 
-async function signIn(req: Request, env: Env, googleSub: string): Promise<Response> {
+async function signIn(req: Request, env: Env, load: () => Promise<User>): Promise<Response> {
   if (!isUsableSecret(env.SESSION_SECRET)) {
     console.error('SESSION_SECRET ausente ou com menos de 32 caracteres')
     return empty(500)
   }
-  const user = await findOrCreateUser(env.DB, googleSub, Date.now())
+  const user = await load()
   const token = await createSession(user.id, env.SESSION_SECRET)
   return Response.json({ id: user.id, apelido: user.nick }, { headers: { 'set-cookie': sessionCookie(req, token) } })
+}
+
+async function guestLogin(req: Request, env: Env): Promise<Response> {
+  const raw = await readField(req, 'apelido')
+  if (raw === null) return empty(400)
+  const check = checkNick(raw, pack)
+  if (!check.ok) return Response.json({ motivo: check.reason }, { status: 400 })
+  if (await overLimit(req, env.LIMITE_ENTRADAS)) return empty(429)
+  return signIn(req, env, () => createGuest(env.DB, check.nick, Date.now()))
 }
 
 async function googleLogin(req: Request, env: Env): Promise<Response> {
   const credential = await readField(req, 'credential')
   if (credential === null) return empty(400)
   const sub = env.GOOGLE_CLIENT_ID ? await verifyGoogleToken(credential, env.GOOGLE_CLIENT_ID, googleKeys) : null
-  return sub ? signIn(req, env, sub) : empty(401)
+  return sub ? signIn(req, env, () => findOrCreateUser(env.DB, sub, Date.now())) : empty(401)
 }
 
 async function devLogin(req: Request, env: Env): Promise<Response> {
   if (env.DEV_LOGIN !== '1') return empty(404)
   const name = await readField(req, 'nome')
-  return name ? signIn(req, env, `dev:${name}`) : empty(400)
+  return name ? signIn(req, env, () => findOrCreateUser(env.DB, `dev:${name}`, Date.now())) : empty(400)
 }
 
 async function changeNick(req: Request, env: Env): Promise<Response> {
@@ -68,6 +90,7 @@ async function changeNick(req: Request, env: Env): Promise<Response> {
 async function enterRoom(req: Request, env: Env): Promise<Response> {
   if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return empty(426)
   if (!sameOrigin(req)) return empty(403)
+  if (await overLimit(req, env.LIMITE_CONEXOES)) return empty(429)
   const user = await currentUser(req, env)
   if (!user) return empty(401)
   if (user.nick === null) return empty(403)
@@ -88,7 +111,9 @@ export default {
     if (req.method !== 'GET' && !sameOrigin(req)) return empty(403)
     switch (route) {
       case 'GET /api/config':
-        return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID ?? null, loginDev: env.DEV_LOGIN === '1' })
+        return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID ?? null })
+      case 'POST /auth/anonimo':
+        return guestLogin(req, env)
       case 'POST /auth/google':
         return googleLogin(req, env)
       case 'POST /auth/dev':

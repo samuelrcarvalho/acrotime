@@ -5,6 +5,16 @@ export interface User {
 
 const COLUMNS = 'id, apelido AS nick'
 
+/** Quem entra só com o nome. A coluna do Google guarda um marcador único no lugar da conta. */
+export async function createGuest(db: D1Database, nick: string, now: number): Promise<User> {
+  const id = crypto.randomUUID()
+  await db
+    .prepare('INSERT INTO usuarios (id, google_sub, apelido, criado_em) VALUES (?, ?, ?, ?)')
+    .bind(id, `anonimo:${id}`, nick, now)
+    .run()
+  return { id, nick }
+}
+
 export async function findOrCreateUser(db: D1Database, googleSub: string, now: number): Promise<User> {
   await db
     .prepare('INSERT INTO usuarios (id, google_sub, criado_em) VALUES (?, ?, ?) ON CONFLICT (google_sub) DO NOTHING')

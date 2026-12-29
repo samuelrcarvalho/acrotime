@@ -49,6 +49,48 @@ test('/auth/google recusa token inválido sem criar sessão', async () => {
   expect(res.headers.get('set-cookie')).toBeNull()
 })
 
+describe('entrada só com o nome', () => {
+  const entrar = (apelido: unknown, opts: { ip?: string; env?: Env } = {}) =>
+    call('POST', '/auth/anonimo', { body: { apelido }, env: opts.env, headers: opts.ip ? { 'cf-connecting-ip': opts.ip } : {} })
+
+  test('cria a sessão já com o nome', async () => {
+    const res = await entrar(' João 😀 ')
+    expect(res.status).toBe(200)
+    const user = await res.json()
+    expect(user).toMatchObject({ apelido: 'João 😀' })
+    expect(await (await call('GET', '/api/eu', { headers: { cookie: cookieOf(res) } })).json()).toEqual(user)
+  })
+
+  test('nomes iguais são pessoas diferentes', async () => {
+    const [a, b] = await Promise.all([entrar('Ana'), entrar('Ana')])
+    expect((await a.json<{ id: string }>()).id).not.toBe((await b.json<{ id: string }>()).id)
+  })
+
+  test('nome recusado diz o motivo e não cria sessão', async () => {
+    const res = await entrar('ab')
+    expect([res.status, await res.json()]).toEqual([400, { motivo: 'tamanho' }])
+    expect(res.headers.get('set-cookie')).toBeNull()
+    expect((await entrar(1)).status).toBe(400)
+  })
+
+  test('sem segredo não emite sessão', async () =>
+    expect((await entrar('Ana', { env: { ...env, SESSION_SECRET: undefined } })).status).toBe(500))
+
+  test('freia entradas em massa da mesma rede, sem atingir as outras', async () => {
+    const seguidas = async (ip: (i: number) => string) => {
+      const status: number[] = []
+      for (let i = 0; i < 60; i++) status.push((await entrar('Ana', { ip: ip(i) })).status)
+      return status
+    }
+    const v4 = await seguidas(() => '203.0.113.7')
+    expect(v4.slice(0, 20)).toEqual(Array(20).fill(200))
+    expect(v4).toContain(429)
+    // Em IPv6 uma casa inteira troca de endereço à vontade dentro do mesmo /64.
+    expect(await seguidas((i) => `2001:db8::${i + 1}`)).toContain(429)
+    expect((await entrar('Ana', { ip: '203.0.113.8' })).status).toBe(200)
+  })
+})
+
 describe('login de desenvolvimento', () => {
   test('mesmo nome é o mesmo usuário', async () => {
     const a = await login('mesmo')
@@ -144,6 +186,6 @@ test('escrita vinda de outro site é recusada', async () => {
 })
 
 test('config pública e rota desconhecida', async () => {
-  expect(await (await call('GET', '/api/config')).json()).toEqual({ googleClientId: CLIENT, loginDev: true })
+  expect(await (await call('GET', '/api/config')).json()).toEqual({ googleClientId: CLIENT })
   expect((await call('GET', '/api/nada')).status).toBe(404)
 })
