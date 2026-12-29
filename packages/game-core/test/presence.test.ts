@@ -125,6 +125,49 @@ describe('queda com outra pessoa na sala', () => {
     sim.disconnect('b')
     expect(sim.s.phaseEndsAt).toBe(sim.now + 3000)
   })
+
+  const reloadWhileVoting = () => {
+    const sim = withPlayers('a', 'b')
+    sim.until('escrita')
+    sim.submit('a')
+    sim.submit('b')
+    sim.until('votacao')
+    const end = sim.s.phaseEndsAt
+    sim.voteOther('a')
+    sim.disconnect('b')
+    expect(sim.s.phaseEndsAt).toBe(sim.now + 3000)
+    sim.advance(1_500)
+    return { sim, end }
+  }
+
+  test('quem recarrega a página volta com o prazo normal e ainda vota', () => {
+    const { sim, end } = reloadWhileVoting()
+    sim.join('b')
+    expect(sim.s.phaseEndsAt).toBe(end)
+    expect(sim.got('a', 'fase')[0]).toMatchObject({ fase: 'votacao', terminaEm: end })
+    expect(sim.got('b', 'estado')[0]!.estado.terminaEm).toBe(end)
+    sim.voteOther('b')
+    expect(sim.s.phaseEndsAt).toBe(sim.now + 3000)
+  })
+
+  test('o prazo normal desconta o tempo em pausa', () => {
+    const { sim, end } = reloadWhileVoting()
+    sim.disconnect('a')
+    sim.advance(10_000)
+    sim.join('b')
+    expect(sim.s.phaseEndsAt).toBe(end + 10_000)
+  })
+
+  test('quem já agiu e volta não estica a fase', () => {
+    const sim = withPlayers('a', 'b')
+    sim.until('escrita')
+    sim.submit('a')
+    sim.submit('b')
+    const end = sim.s.phaseEndsAt
+    sim.disconnect('b')
+    sim.join('b')
+    expect(sim.s.phaseEndsAt).toBe(end)
+  })
 })
 
 describe('último humano cai', () => {
@@ -167,6 +210,17 @@ describe('último humano cai', () => {
     sim.join('b')
     expect(sim.s).toMatchObject({ round: 1, phase: 'resultado', paused: null })
     expect(humanIds(sim.state)).toEqual(['a', 'b'])
+  })
+
+  test('pessoa nova que retoma sozinha a escrita já escreve nesta rodada', () => {
+    const sim = withPlayers('a')
+    sim.until('escrita')
+    sim.disconnect('a')
+    sim.advance(5_000)
+    sim.join('b')
+    expect(sim.got('b', 'estado')[0]!.estado.podeEscrever).toBe(true)
+    sim.submit('b')
+    expect(sim.got('b', 'frase_aceita')).toHaveLength(1)
   })
 
   test('não volta em 60 s: a partida é descartada', () => {

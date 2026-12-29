@@ -49,7 +49,7 @@ export interface PublicState {
   campeoes: string[]
 }
 
-export type ErrorCode = 'mensagem_invalida' | 'fora_de_fase' | 'nao_pode_escrever' | 'voto_invalido'
+export type ErrorCode = 'mensagem_invalida' | 'fora_de_fase' | 'nao_pode_escrever' | 'voto_invalido' | 'muitas_mensagens'
 
 export type ServerMsg =
   | { tipo: 'estado'; agora: number; voceId: string; estado: PublicState }

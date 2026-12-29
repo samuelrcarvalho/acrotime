@@ -202,6 +202,43 @@ test('só mexe no alarme quando o horário muda', async () => {
   expect(spy).toHaveBeenCalledTimes(1)
 })
 
+test('mensagem que não muda nada não grava', async () => {
+  const a = await enter('ana')
+  await until(a.room, a.socket, 'escrita')
+  // Sem robôs pendentes, só a mensagem poderia mudar o estado.
+  await runInDurableObject(a.room, (room) => {
+    const { state } = (room as unknown as { saved: { state: MatchState } }).saved
+    state.botPlan = {}
+  })
+  const spy = await runInDurableObject(a.room, (_, ctx) => vi.spyOn(ctx.storage, 'put'))
+  a.socket.send({ tipo: 'votar', fraseId: 'x' })
+  await a.socket.next('erro')
+  a.socket.send({ tipo: 'enviar_frase', texto: 'errado' })
+  await a.socket.next('frase_recusada')
+  expect(spy).not.toHaveBeenCalled()
+})
+
+test('quem dispara mensagens é freado, mesmo reconectando, e os outros seguem jogando', async () => {
+  const a = await enter('ana')
+  const b = await enter('bia')
+  const { sigla } = await until(a.room, a.socket, 'escrita')
+  const spy = await runInDurableObject(a.room, (_, ctx) => vi.spyOn(ctx.storage, 'put'))
+  const flood = (s: TestSocket) => {
+    for (let i = 0; i < 100; i++) s.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) + '!'.repeat(i % 5) })
+  }
+  const blocked = async (s: TestSocket) => {
+    while ((await s.next('erro')).codigo !== 'muitas_mensagens');
+  }
+  flood(a.socket)
+  await blocked(a.socket)
+  const again = await connect(a.cookie)
+  flood(again)
+  await blocked(again)
+  expect(spy.mock.calls.length).toBeLessThan(30)
+  b.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
+  await b.socket.next('frase_aceita')
+})
+
 test('quem fecha a conexão recebe a confirmação', async () => {
   const a = await enter('ana')
   a.socket.close()

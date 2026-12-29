@@ -43,7 +43,7 @@ export function step(prev: MatchState | null, event: GameEvent, ctx: Ctx): StepR
 
 function emptyState(): MatchState {
   return {
-    round: 0, phase: 'sorteio', phaseEndsAt: 0, acronym: '', theme: '', usedThemes: [], players: [],
+    round: 0, phase: 'sorteio', phaseEndsAt: 0, fullEndsAt: 0, acronym: '', theme: '', usedThemes: [], players: [],
     submissions: {}, phrases: [], votes: {}, botPlan: {}, results: [], champions: [], paused: null,
   }
 }
@@ -60,6 +60,7 @@ class Match {
   constructor(public s: MatchState, private ctx: Ctx, private effects: Effect[]) {}
 
   handle(event: GameEvent) {
+    const resuming = this.s.paused !== null
     if (this.s.paused) {
       if (event.type !== 'join') return
       this.resume(this.s.paused)
@@ -69,7 +70,7 @@ class Match {
     const doneBefore = this.doneCount()
     this.runBots(false)
 
-    if (event.type === 'join') this.join(event.playerId, event.nick)
+    if (event.type === 'join') this.join(event.playerId, event.nick, resuming)
     if (event.type === 'disconnect') this.disconnect(event.playerId)
     if (event.type === 'submit') this.submit(event.playerId, event.text)
     if (event.type === 'vote') this.vote(event.playerId, event.phraseId)
@@ -146,18 +147,29 @@ class Match {
     this.sendPhase()
   }
 
+  /** A fase foi encurtada sem esta pessoa, que voltou a tempo de agir: vale o prazo normal. */
+  private undoEarlyEnd(back: Player) {
+    if (this.s.phaseEndsAt >= this.s.fullEndsAt) return
+    if (!this.actors().includes(back) || this.hasActed(back)) return
+    this.s.phaseEndsAt = this.s.fullEndsAt
+    this.sendPhase()
+  }
+
   // --- ações dos jogadores ---
 
-  private join(id: string, nick: string) {
+  private join(id: string, nick: string, resuming: boolean) {
     const known = this.find(id)
     if (known) {
       known.nick = nick
       if (known.disconnectedAt !== null) {
         known.disconnectedAt = null
         this.sendPlayers()
+        this.undoEarlyEnd(known)
       }
     } else {
-      const from = this.s.phase === 'sorteio' ? this.s.round : this.s.round + 1
+      // Quem retoma sozinho uma sala pausada não fica assistindo só robôs escreverem.
+      const writesNow = this.s.phase === 'sorteio' || (resuming && this.s.phase === 'escrita')
+      const from = writesNow ? this.s.round : this.s.round + 1
       this.s.players.push(newPlayer(id, nick, false, from))
       this.sendPlayers()
     }
@@ -203,6 +215,7 @@ class Match {
     const { now } = this.ctx
     this.s.paused = null
     this.s.phaseEndsAt = now + remainingMs
+    this.s.fullEndsAt += now - at
     for (const id of Object.keys(this.s.botPlan)) this.s.botPlan[id]! += now - at
     this.send('all', { tipo: 'retomada', agora: now, terminaEm: this.s.phaseEndsAt })
   }
@@ -274,6 +287,7 @@ class Match {
   private enter(phase: PhaseName, durationMs: number) {
     this.s.phase = phase
     this.s.phaseEndsAt = this.ctx.now + durationMs
+    this.s.fullEndsAt = this.s.phaseEndsAt
     this.sendPhase()
   }
 

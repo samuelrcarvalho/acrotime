@@ -20,6 +20,14 @@ test('vírgula sem espaço, espaço duplo e emoji', () => {
   ok('Comi,macarrão  só 😀 pão', 'CMSP')
   expect(checkPhrase('  Comi   macarrão ', 'CM', ptBR)).toEqual({ ok: true, text: 'Comi macarrão' })
 })
+test('travessão separa palavras', () => {
+  ok('Comi—macarrão', 'CM')
+  ok('Comi –macarrão', 'CM')
+})
+test('coração e número em emoji são enfeite', () => {
+  ok('Comi macarrão <3', 'CM')
+  ok('Comi macarrão 1️⃣', 'CM')
+})
 test('acento decomposto', () => ok('Água Mole'.normalize('NFD'), 'AM'))
 test('palavras a mais ou a menos', () => {
   no('Comi Macarrão', 'CMS', 'iniciais')

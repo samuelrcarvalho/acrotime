@@ -15,6 +15,7 @@ const ERROS = {
   fora_de_fase: 'O tempo dessa fase já acabou.',
   nao_pode_escrever: 'Você entrou no meio: escreve a partir da próxima rodada.',
   voto_invalido: 'Esse voto não vale.',
+  muitas_mensagens: 'Calma! Espere uns segundos e tente de novo.',
 }
 const FASES = { sorteio: 'Prepare-se', escrita: 'Escreva', votacao: 'Vote', resultado: 'Resultado', podio: 'Fim da partida' }
 

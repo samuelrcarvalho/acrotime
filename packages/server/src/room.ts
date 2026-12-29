@@ -7,6 +7,10 @@ import {
 export const CLOSE_REPLACED = 4001
 export const CLOSE_IDLE = 4002
 
+/** Mensagens que cada pessoa pode mandar de uma vez, e em quanto tempo recupera cada uma. */
+const BURST = 20
+const REFILL_MS = 5_000
+
 /** Tudo que a sala guarda, num único valor: cada gravação custa uma linha. */
 interface Saved {
   name: string
@@ -17,6 +21,9 @@ interface Saved {
 /** Sala: casca em volta das regras. Recebe eventos, chama step, grava, avisa e agenda. */
 export class Room extends DurableObject<Env> {
   private saved: Saved = { name: '', state: null, alarmAt: null }
+
+  /** Folga de cada pessoa, só em memória: a sala só dorme quando ninguém manda nada. */
+  private quota = new Map<string, { left: number; at: number }>()
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -46,6 +53,7 @@ export class Room extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const playerId = this.playerOf(ws)
+    if (!this.spend(playerId)) return this.send(ws, { tipo: 'erro', codigo: 'muitas_mensagens' })
     const msg = parseClientMsg(raw)
     if (!msg) return this.send(ws, { tipo: 'erro', codigo: 'mensagem_invalida' })
     if (msg.tipo === 'enviar_frase') await this.apply({ type: 'submit', playerId, text: msg.texto })
@@ -73,6 +81,16 @@ export class Room extends DurableObject<Env> {
     return this.ctx.getTags(ws)[0]!
   }
 
+  /** Sem freio, uma pessoa sozinha gastaria as gravações diárias do plano grátis. */
+  private spend(playerId: string): boolean {
+    const now = Date.now()
+    const { left, at } = this.quota.get(playerId) ?? { left: BURST, at: now }
+    const available = Math.min(BURST, left + (now - at) / REFILL_MS)
+    const allowed = available >= 1
+    this.quota.set(playerId, { left: allowed ? available - 1 : available, at: now })
+    return allowed
+  }
+
   private async gone(ws: WebSocket) {
     const playerId = this.playerOf(ws)
     const others = this.ctx.getWebSockets(playerId).filter((o) => o !== ws && o.readyState === WebSocket.OPEN)
@@ -85,7 +103,7 @@ export class Room extends DurableObject<Env> {
     if (!before && event.type !== 'join') return
     const { state, effects } = step(before, event, { now, rng: Math.random, pack: this.pack() })
     this.saved.state = state
-    this.persist()
+    if (JSON.stringify(state) !== JSON.stringify(before)) this.persist()
     for (const effect of effects) this.perform(effect)
     if (humanIds(before).join() !== humanIds(state).join()) await this.report()
   }

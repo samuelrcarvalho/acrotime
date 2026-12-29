@@ -24,6 +24,8 @@ export interface MatchState {
   round: number
   phase: PhaseName
   phaseEndsAt: number
+  /** Fim normal da fase, sem o encerramento antecipado. */
+  fullEndsAt: number
   acronym: string
   theme: string
   usedThemes: string[]

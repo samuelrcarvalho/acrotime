@@ -15,10 +15,14 @@ export function normalize(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
+/** Coração de texto e número em emoji: têm algarismo, mas são enfeite. */
+const DECORATION = /<3|[\d#*]\uFE0F?\u20E3/gu
+
 /** Palavras como foram escritas, sem a pontuação das bordas. */
 export function words(s: string): string[] {
   return clean(s)
-    .split(/[\s,;:.!?…/]+/u)
+    .replace(DECORATION, ' ')
+    .split(/[\s,;:.!?…/–—]+/u)
     .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
     .filter((w) => w !== '')
 }
