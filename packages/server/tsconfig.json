@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"] },
+  "compilerOptions": { "allowJs": true, "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"] },
   "include": ["src", "test"]
 }

@@ -1,4 +1,7 @@
-// Cliente mínimo do AcroTime, só para jogar e testar. Texto de jogador entra sempre por textContent.
+// Telas do AcroTime. Texto de jogador entra sempre como nó de texto (ver dom.js).
+
+import { confete, h, rabisco, rosto } from './dom.js'
+import { lerFrase } from './sigla.js'
 
 const MOTIVOS = {
   vazia: 'Escreva uma frase.',
@@ -18,19 +21,15 @@ const ERROS = {
   muitas_mensagens: 'Calma! Espere uns segundos e tente de novo.',
 }
 const FASES = { sorteio: 'Prepare-se', escrita: 'Escreva', votacao: 'Vote', resultado: 'Resultado', podio: 'Fim da partida' }
+/** Fases em que o fim do tempo pede pressa. */
+const COM_PRESSA = ['escrita', 'votacao']
 
 const app = document.getElementById('app')
 
-/** Cria um elemento. Filhos que são texto viram nós de texto, nunca HTML. */
-function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag)
-  for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v)
-    else if (k in el) el[k] = v
-    else el.setAttribute(k, v)
-  }
-  el.append(...children.filter((c) => c !== null && c !== false))
-  return el
+/** Telas fora da partida. */
+function mostrar(...conteudo) {
+  delete app.dataset.fase
+  app.replaceChildren(...conteudo)
 }
 
 const api = (method, path, body) =>
@@ -57,22 +56,35 @@ function textForm(label, button, onSubmit) {
         error.textContent = (await onSubmit(input.value)) ?? ''
       },
     },
-    h('section', {}, input, h('button', {}, button), error),
+    h('section', {}, input, h('button', { className: 'principal' }, button), error),
   )
 }
+
+const bilhetes = (sigla, classe = '') =>
+  h('div', { className: `bilhetes ${classe}`, role: 'img', 'aria-label': `Sigla ${[...sigla].join(' ')}` },
+    ...[...sigla].map((l, i) => h('span', { className: 'bilhete', style: `--i:${i}` }, l)))
+
+const logo = () => h('h1', { className: 'logo' }, 'AcroTime', rabisco())
+
+const exemplo = () =>
+  h('figure', { className: 'exemplo' },
+    bilhetes('PCMG', 'cai'),
+    h('figcaption', {},
+      h('span', { className: 'fraco' }, 'Desculpa para chegar atrasado'),
+      h('strong', {}, 'Perdi a Chave no Miolo do Gato')))
 
 async function showLogin() {
   const config = await (await api('GET', '/api/config')).json()
   const google = h('div')
   const error = h('p', { role: 'alert' })
-  app.replaceChildren(
-    h('h1', {}, 'AcroTime'),
-    h('p', {}, 'Sai uma sigla e um tema. Você escreve uma frase com as iniciais, todos votam, e a melhor leva a rodada.'),
-    google,
-    error,
+  const entrar = h('div', { className: 'entrar' }, google, error)
+  mostrar(
+    h('div', { className: 'apresenta' }, logo(), h('p', { className: 'chamada' }, 'Sai uma sigla e um tema. Você inventa a frase, todo mundo vota, e a melhor leva a rodada.'),
+    exemplo()),
+    entrar,
   )
   if (config.loginDev)
-    app.append(
+    entrar.append(
       textForm('Nome (login de desenvolvimento)', 'Entrar', async (nome) => {
         const res = await api('POST', '/auth/dev', { nome })
         if (!res.ok) return 'Não foi possível entrar.'
@@ -97,8 +109,9 @@ async function showLogin() {
 }
 
 function showNick() {
-  app.replaceChildren(
-    h('h1', {}, 'Como quer ser chamado?'),
+  mostrar(
+    logo(),
+    h('h2', {}, 'Como quer ser chamado?'),
     textForm('Apelido', 'Jogar', async (apelido) => {
       const res = await api('PUT', '/api/apelido', { apelido })
       if (res.ok) return play()
@@ -109,11 +122,22 @@ function showNick() {
 
 // --- jogo ---
 
-const topo = h('section', { id: 'topo' })
+const topo = h('header', { id: 'topo' })
 const acao = h('section', { id: 'acao' })
 const aviso = h('p', { id: 'aviso', role: 'status' })
 const placar = h('section', { id: 'placar' })
-const relogio = h('span', { className: 'relogio' })
+/** Recado abaixo da ação; os de recusa saem em vermelho. */
+const avisar = (texto, recusa = false) => {
+  aviso.textContent = texto
+  aviso.classList.toggle('recusa', recusa)
+}
+const relogio = h('strong', { className: 'relogio' })
+const barra = h('div', { className: 'barra', 'aria-hidden': 'true' }, h('i'))
+const progresso = h('p', { className: 'fraco progresso' })
+/** Todo mundo que já apareceu na sala, com um lugar fixo que dá a cor. Inclui quem saiu. */
+const vistos = new Map()
+/** Fase desenhada e quanto tempo ela tinha, para a barra. */
+let cena = { chave: '', total: 1 }
 
 let ws = null
 let failures = 0
@@ -124,21 +148,21 @@ let skew = 0
 let draft = ''
 
 function play() {
-  app.replaceChildren(h('p', {}, 'Entrando numa sala...'))
+  mostrar(logo(), h('p', { role: 'status' }, 'Entrando numa sala...'))
   connect()
 }
 
 function connect() {
   const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
   ws = socket
-  socket.onmessage = (e) => receive(JSON.parse(e.data))
+  socket.onmessage = (e) => ws === socket && receive(JSON.parse(e.data))
   socket.onclose = async (e) => {
     if (ws !== socket) return
     game = null
     if (e.code === 4001) return showStopped('O jogo foi aberto em outra aba ou aparelho.')
     if (e.code === 4002) return showStopped('Você saiu da sala por ficar parado.')
     const wait = Math.min(8, 2 ** failures++)
-    app.replaceChildren(h('p', { role: 'status' }, 'Conexão perdida. Tentando voltar...'))
+    mostrar(logo(), h('p', { role: 'status' }, 'Conexão perdida. Tentando voltar...'))
     // Se a sessão acabou, insistir não adianta: volta para o login.
     const session = await api('GET', '/api/eu').catch(() => null)
     if (session?.status === 401) return showLogin()
@@ -147,18 +171,19 @@ function connect() {
 }
 
 function showStopped(text) {
-  app.replaceChildren(h('p', {}, text), h('button', { onclick: play }, 'Voltar ao jogo'))
+  mostrar(logo(), h('p', {}, text), h('button', { className: 'principal', onclick: play }, 'Voltar ao jogo'))
 }
 
 const send = (msg) => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify(msg))
 
 function receive(msg) {
+  for (const j of msg.jogadores ?? msg.estado?.jogadores ?? []) vistos.set(j.id, { ...j, lugar: vistos.get(j.id)?.lugar ?? vistos.size })
   if (msg.agora) skew = msg.agora - Date.now()
   if (msg.tipo === 'estado') {
     failures = 0
     me = msg.voceId
     game = msg.estado
-    aviso.textContent = ''
+    avisar('')
     app.replaceChildren(topo, acao, aviso, placar)
     return drawAll()
   }
@@ -168,7 +193,7 @@ function receive(msg) {
       const same = game.fase === msg.fase && game.rodada === msg.rodada
       Object.assign(game, { fase: msg.fase, rodada: msg.rodada, terminaEm: msg.terminaEm, sigla: msg.sigla, tema: msg.tema })
       if (same) return
-      aviso.textContent = ''
+      avisar('')
       if (msg.fase === 'sorteio') {
         draft = ''
         Object.assign(game, { podeEscrever: true, suaFrase: null, seuVoto: null, suaFraseId: null, frases: [], resultado: [], campeoes: [] })
@@ -177,20 +202,21 @@ function receive(msg) {
     }
     case 'frase_aceita':
       game.suaFrase = msg.texto
-      aviso.textContent = 'Frase enviada. Dá para trocar enquanto houver tempo.'
+      avisar('Frase enviada. Dá para trocar enquanto houver tempo.')
       return
     case 'frase_recusada':
-      aviso.textContent = MOTIVOS[msg.motivo]
+      avisar(MOTIVOS[msg.motivo], true)
       return
     case 'votacao':
       Object.assign(game, { frases: msg.frases, suaFraseId: msg.suaFraseId })
       return drawAction()
     case 'voto_aceito':
       game.seuVoto = msg.fraseId
-      return drawAction()
+      for (const b of acao.querySelectorAll('[data-frase]')) b.setAttribute('aria-pressed', String(b.dataset.frase === msg.fraseId))
+      return
     case 'progresso':
-      game.progresso = `${msg.feitos} de ${msg.total} prontos`
-      return drawTop()
+      progresso.textContent = `${msg.feitos} de ${msg.total} prontos`
+      return
     case 'resultado':
       Object.assign(game, { resultado: msg.frases, jogadores: msg.jogadores })
       return drawAll()
@@ -204,92 +230,138 @@ function receive(msg) {
       game.terminaEm = msg.terminaEm
       return
     case 'erro':
-      aviso.textContent = ERROS[msg.codigo]
+      avisar(ERROS[msg.codigo], true)
   }
 }
 
 function drawAll() {
-  game.progresso = ''
+  const chave = `${game.rodada} ${game.fase}`
+  app.dataset.fase = game.fase
+  if (cena.chave !== chave) {
+    cena = { chave, total: Math.max(1, game.terminaEm - agora()) }
+    scrollTo(0, 0)
+  }
+  progresso.textContent = ''
   drawTop()
   drawAction()
   drawPlayers()
 }
 
 function drawTop() {
+  const [dica, titulo] = {
+    sorteio: ['O tema é', game.tema],
+    escrita: ['Escreva sobre o tema', game.tema],
+    votacao: [`Tema: ${game.tema}`, 'Qual é a melhor?'],
+    resultado: [`Tema: ${game.tema}`, 'Quem escreveu o quê'],
+    podio: ['Fim da partida', campeao()],
+  }[game.fase]
   topo.replaceChildren(
     h('div', { className: 'linha' }, h('span', {}, `Rodada ${game.rodada} de ${game.totalRodadas} · ${FASES[game.fase]}`), relogio),
-    h('h1', { className: 'sigla' }, game.sigla),
-    h('p', {}, `Tema: ${game.tema}`),
-    h('p', { className: 'fraco' }, game.progresso || '\u00a0'),
+    barra,
+    h('div', { className: 'linha' }, h('p', { className: 'dica' }, dica), progresso),
+    h('h1', {}, titulo),
+    rabisco(),
   )
   tickClock()
 }
 
 const nameOf = (id) => {
-  const p = game.jogadores.find((j) => j.id === id)
+  const p = vistos.get(id)
   return p ? p.apelido + (p.robo ? ' (robô)' : '') : 'Quem já saiu'
+}
+const faceOf = (id) => rosto(vistos.get(id) ?? { lugar: 0, robo: false })
+
+function campeao() {
+  const names = game.campeoes.map(nameOf)
+  if (names.length === 0) return 'Ninguém pontuou desta vez'
+  return names.length === 1 ? `${names[0]} venceu a partida!` : `Empate! ${names.join(' e ')} dividem o título`
 }
 
 function drawAction() {
-  const draw = { sorteio: () => [], escrita: writing, votacao: voting, resultado: results, podio: podium }[game.fase]
+  const draw = { sorteio: drawn, escrita: writing, votacao: voting, resultado: results, podio: podium }[game.fase]
   acao.replaceChildren(...draw())
-  acao.querySelector('input')?.focus()
+  acao.querySelector('textarea')?.focus({ preventScroll: true })
 }
 
+const drawn = () => [bilhetes(game.sigla, 'cai grandes')]
+
 function writing() {
-  if (!game.podeEscrever) return [h('p', {}, ERROS.nao_pode_escrever)]
-  const input = h('input', {
-    'aria-label': 'Sua frase',
-    placeholder: `Uma frase com ${game.sigla.split('').join(' ')}`,
-    maxLength: 120,
-    autocomplete: 'off',
+  if (!game.podeEscrever) return [bilhetes(game.sigla), h('p', { className: 'recado' }, ERROS.nao_pode_escrever)]
+  const pecas = h('ol', { className: 'bilhetes escrita', 'aria-label': `Sigla ${[...game.sigla].join(' ')}` })
+  const falta = h('p', { id: 'falta', className: 'falta' })
+  const enviar = h('button', { className: 'principal' }, game.suaFrase ? 'Trocar frase' : 'Enviar frase')
+  const campo = h('textarea', {
+    id: 'frase', rows: 2, autocomplete: 'off', enterKeyHint: 'send', 'aria-describedby': 'falta',
+    placeholder: 'Escreva aqui...',
     value: draft || game.suaFrase || '',
-    oninput: () => (draft = input.value),
+    oninput: () => {
+      draft = campo.value
+      avisar('')
+      ler()
+    },
+    onkeydown: (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      form.requestSubmit(enviar)
+    },
   })
-  const onsubmit = (e) => {
-    e.preventDefault()
-    send({ tipo: 'enviar_frase', texto: input.value })
+  const form = h('form', {
+    onsubmit: (e) => {
+      e.preventDefault()
+      if (enviar.disabled) return
+      send({ tipo: 'enviar_frase', texto: campo.value })
+      enviar.textContent = 'Trocar frase'
+    },
+  }, h('label', { htmlFor: 'frase' }, 'Sua frase'), campo, falta, enviar)
+  const ler = () => {
+    const { pecas: lidas, pronta, falta: texto } = lerFrase(campo.value, game.sigla)
+    pecas.replaceChildren(...lidas.map((p, i) =>
+      h('li', {}, h('span', { className: `bilhete ${p.estado}`, style: `--i:${i}` }, p.letra), h('small', {}, p.palavra || '...'))))
+    falta.textContent = texto
+    enviar.disabled = !pronta
   }
-  return [h('form', { onsubmit }, h('section', {}, input, h('button', {}, 'Enviar')))]
+  ler()
+  return [pecas, form]
 }
 
 function voting() {
   return [
-    h('ul', {}, ...game.frases.map((f) => {
+    h('p', { className: 'sigla' }, game.sigla),
+    h('ul', { className: 'papeis' }, ...game.frases.map((f, i) => {
       const own = f.id === game.suaFraseId
-      return h('li', {}, h('button', {
+      return h('li', { style: `--i:${i}` }, h('button', {
+        className: 'papel',
         disabled: own,
+        'data-frase': f.id,
         'aria-pressed': String(f.id === game.seuVoto),
         onclick: () => send({ tipo: 'votar', fraseId: f.id }),
-      }, own ? `${f.texto} (sua)` : f.texto))
+        'aria-keyshortcuts': String(i + 1),
+      }, h('kbd', { 'aria-hidden': 'true' }, String(i + 1)), h('span', { className: 'texto' }, f.texto), own ? h('small', {}, 'a sua') : h('small', { className: 'voto' }, 'seu voto')))
     })),
   ]
 }
 
 function results() {
-  if (game.resultado.length === 0) return [h('p', {}, 'Ninguém enviou frase nesta rodada.')]
+  if (game.resultado.length === 0) return [h('p', { className: 'recado' }, 'Ninguém enviou frase nesta rodada.')]
   const sorted = [...game.resultado].sort((a, b) => b.pontos - a.pontos || b.votos - a.votos)
   return [
-    h('ol', {}, ...sorted.map((f) => {
-      const tags = [
-        `${f.votos} ${f.votos === 1 ? 'voto' : 'votos'}`,
-        f.maisVotada && 'mais votada',
-        f.maisRapida && 'mais rápida',
-        f.anulada && 'não votou, não pontua',
-      ].filter(Boolean)
-      return h('li', {},
-        h('div', { className: 'linha' }, h('strong', {}, f.texto), h('span', {}, `+${f.pontos}`)),
-        h('p', { className: 'fraco' }, `${nameOf(f.autorId)} · ${tags.join(' · ')}`))
+    h('ol', { className: 'papeis revela' }, ...sorted.map((f, i) => {
+      const tags = [f.maisVotada && 'mais votada', f.maisRapida && 'mais rápida', f.anulada && 'não votou, não pontua'].filter(Boolean)
+      return h('li', { style: `--i:${i}` },
+        h('div', { className: `papel${f.maisVotada ? ' vencedora' : ''}` },
+          h('div', { className: 'linha' }, h('strong', {}, f.texto), h('span', { className: 'carimbo' }, `${f.votos} ${f.votos === 1 ? 'voto' : 'votos'}`)),
+          h('div', { className: 'autor' }, faceOf(f.autorId), h('span', {}, nameOf(f.autorId)), h('b', {}, `+${f.pontos}`)),
+          tags.length > 0 && h('p', { className: 'fraco' }, tags.join(' · '))))
     })),
   ]
 }
 
 function podium() {
-  const names = game.campeoes.map(nameOf)
-  const text = names.length === 0 ? 'Ninguém pontuou desta vez.'
-    : names.length === 1 ? `${names[0]} venceu a partida!`
-    : `Empate! ${names.join(' e ')} dividem o título.`
-  return [h('h2', {}, text), h('p', {}, 'A próxima partida começa sozinha.')]
+  return [
+    game.campeoes.length > 0 && confete(),
+    h('div', { className: 'podio' }, ...game.campeoes.map(faceOf)),
+    h('p', { className: 'recado' }, 'A próxima partida começa sozinha.'),
+  ].filter(Boolean)
 }
 
 function drawPlayers() {
@@ -297,15 +369,44 @@ function drawPlayers() {
   placar.replaceChildren(
     h('h2', {}, 'Placar'),
     h('ol', {}, ...sorted.map((j) =>
-      h('li', { className: 'linha' },
-        h('span', {}, nameOf(j.id) + (j.id === me ? ' (você)' : '') + (j.conectado ? '' : ' · caiu')),
-        h('span', {}, String(j.pontos))))),
+      h('li', { className: j.conectado ? '' : 'caiu' },
+        faceOf(j.id),
+        h('span', { className: 'nome' }, j.apelido),
+        h('span', { className: 'info' },
+          h('span', { className: 'quem' }, j.id === me ? 'você' : j.robo ? 'robô' : j.conectado ? '' : 'caiu'),
+          h('span', { className: 'pts' }, h('b', {}, String(j.pontos)), ' pts'))))),
   )
+  // Sala cheia no celular: a fila rola para o lado, então começa mostrando você.
+  const fila = placar.lastChild
+  const eu = fila.children[sorted.findIndex((j) => j.id === me)]
+  if (eu) fila.scrollLeft = eu.offsetLeft - (fila.clientWidth - eu.offsetWidth) / 2
 }
 
+const agora = () => Date.now() + skew
+
 function tickClock() {
-  if (game) relogio.textContent = `${Math.max(0, Math.ceil((game.terminaEm - Date.now() - skew) / 1000))} s`
+  if (!game) return
+  const falta = Math.max(0, game.terminaEm - agora())
+  relogio.textContent = `${Math.ceil(falta / 1000)} s`
+  // Se o prazo cresceu (volta depois de uma queda), a barra acompanha.
+  cena.total = Math.max(cena.total, falta)
+  barra.firstChild.style.width = `${(falta / cena.total) * 100}%`
+  topo.classList.toggle('pressa', COM_PRESSA.includes(game.fase) && falta <= 10_000)
 }
 setInterval(tickClock, 250)
+
+/** No computador, a tecla do número escrito no papel vota nele. */
+addEventListener('keydown', (e) => {
+  if (game?.fase !== 'votacao' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key)) return
+  acao.querySelector(`[aria-keyshortcuts="${e.key}"]:not(:disabled)`)?.click()
+})
+
+/** Celular com o teclado aberto: sobra pouca altura, então a tela mostra só o essencial. */
+const teclado = () =>
+  app.classList.toggle('teclado',
+    document.activeElement?.id === 'frase' && visualViewport.width < 600 && visualViewport.height < 540)
+visualViewport?.addEventListener('resize', teclado)
+addEventListener('focusin', () => visualViewport && teclado())
+addEventListener('focusout', () => app.classList.remove('teclado'))
 
 start()

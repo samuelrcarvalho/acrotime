@@ -1,0 +1,54 @@
+// Montagem de elementos. Filhos que são texto viram nós de texto, nunca HTML.
+
+const adotar = (el, filhos) => {
+  el.append(...filhos.filter((c) => c !== null && c !== false && c !== undefined))
+  return el
+}
+
+export function h(tag, props = {}, ...filhos) {
+  const el = document.createElement(tag)
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v)
+    else if (k in el) el[k] = v
+    else el.setAttribute(k, v)
+  }
+  return adotar(el, filhos)
+}
+
+function s(tag, props = {}, ...filhos) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+  for (const [k, v] of Object.entries(props)) el.setAttribute(k, v)
+  return adotar(el, filhos)
+}
+
+const CORES = ['#ffb3c7', '#a9e5a0', '#a8d0ff', '#ffd84d', '#d3b8ff', '#ffbd85', '#8fe0da', '#f2a7e8']
+
+/** Gente tem rosto redondo; robô, cabeça quadrada com antena. */
+export function rosto({ lugar, robo }) {
+  const cor = CORES[lugar % CORES.length]
+  const traco = { stroke: '#1d2b64', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
+  const partes = robo
+    ? [
+        s('path', { d: 'M20 9V4', ...traco }),
+        s('circle', { cx: 20, cy: 4, r: 2.5, fill: '#e2483d' }),
+        s('rect', { x: 5, y: 9, width: 30, height: 27, rx: 4, fill: cor, ...traco }),
+        s('path', { d: 'M12 17h5v5h-5zM23 17h5v5h-5z', fill: '#1d2b64' }),
+        s('path', { d: 'M13 29h14', ...traco, 'stroke-dasharray': '2 4' }),
+      ]
+    : [
+        s('path', { d: 'M20 3C31 2 38 10 37 20S30 37 20 37 3 31 3 20 10 4 20 3z', fill: cor, ...traco }),
+        s('path', { d: 'M14 16v2M26 16v2', ...traco, 'stroke-width': 4 }),
+        s('path', { d: 'M12 24q8 9 16 0', fill: 'none', ...traco }),
+      ]
+  return s('svg', { viewBox: '0 0 40 40', class: 'rosto', 'aria-hidden': 'true' }, ...partes)
+}
+
+export const rabisco = () =>
+  s('svg', { viewBox: '0 0 390 14', class: 'rabisco', 'aria-hidden': 'true', preserveAspectRatio: 'none' },
+    s('path', { d: 'M4 8C80 2 130 12 200 7S320 3 386 8', fill: 'none', stroke: '#d13a30', 'stroke-width': 4, 'stroke-linecap': 'round' }))
+
+/** Papel picado do pódio. */
+export const confete = () =>
+  h('div', { className: 'confete', 'aria-hidden': 'true' },
+    ...Array.from({ length: 36 }, (_, i) =>
+      h('i', { style: `left:${(i * 37) % 100}%;background:${CORES[i % CORES.length]};animation-delay:${(i % 12) * 0.18}s;rotate:${i * 41}deg` })))
