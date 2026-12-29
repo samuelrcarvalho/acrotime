@@ -1,6 +1,7 @@
 // Telas do AcroTime. Texto de jogador entra sempre como nó de texto (ver dom.js).
 
 import { confete, h, rabisco, rosto } from './dom.js'
+import { criarConversa } from './conversa.js'
 import { lerFrase } from './sigla.js'
 
 const MOTIVOS = {
@@ -154,6 +155,9 @@ const topo = h('header', { id: 'topo' })
 const acao = h('section', { id: 'acao' })
 const aviso = h('p', { id: 'aviso', role: 'status' })
 const placar = h('section', { id: 'placar' })
+const conversa = criarConversa({ enviar: (texto) => send({ tipo: 'conversar', texto }), rostoDe: (id) => faceOf(id) })
+/** No computador, a coluna da direita; no celular, some e deixa o placar no pé e a conversa por cima. */
+const lado = h('aside', { id: 'lado' }, placar, conversa.painel)
 /** Recado abaixo da ação; os de recusa saem em vermelho. */
 const avisar = (texto, recusa = false) => {
   aviso.textContent = texto
@@ -235,13 +239,16 @@ const send = (msg) => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringif
 
 function receive(msg) {
   for (const j of msg.jogadores ?? msg.estado?.jogadores ?? []) vistos.set(j.id, { ...j, lugar: vistos.get(j.id)?.lugar ?? vistos.size })
+  for (const m of msg.mensagens ?? [])
+    if (!vistos.has(m.autorId)) vistos.set(m.autorId, { id: m.autorId, apelido: m.apelido, robo: false, lugar: vistos.size })
   if (msg.agora) skew = msg.agora - Date.now()
   if (msg.tipo === 'estado') {
     failures = 0
     me = msg.voceId
     game = msg.estado
     avisar('')
-    app.replaceChildren(topo, acao, aviso, placar)
+    conversa.comecar(me)
+    app.replaceChildren(topo, acao, aviso, lado)
     return drawAll()
   }
   if (!game) return
@@ -283,6 +290,10 @@ function receive(msg) {
     case 'jogadores':
       game.jogadores = msg.jogadores
       return drawPlayers()
+    case 'conversa':
+      return conversa.receber(msg.mensagens, msg.anteriores)
+    case 'conversa_recusada':
+      return conversa.recusar(msg.motivo)
     case 'retomada':
       game.terminaEm = msg.terminaEm
       return
@@ -298,6 +309,7 @@ function drawAll() {
     cena = { chave, total: Math.max(1, game.terminaEm - agora()) }
     scrollTo(0, 0)
   }
+  conversa.fase(game.fase)
   progresso.textContent = ''
   drawTop()
   drawAction()
@@ -340,7 +352,8 @@ function campeao() {
 function drawAction() {
   const draw = { sorteio: drawn, escrita: writing, votacao: voting, resultado: results, podio: podium }[game.fase]
   acao.replaceChildren(...draw())
-  acao.querySelector('textarea')?.focus({ preventScroll: true })
+  // Quem está no meio de uma mensagem não pode ter o texto jogado na frase.
+  if (!conversa.escrevendo()) acao.querySelector('textarea')?.focus({ preventScroll: true })
 }
 
 const drawn = () => [bilhetes(game.sigla, 'cai grandes')]
@@ -435,6 +448,7 @@ function drawPlayers() {
         h('span', { className: 'info' },
           h('span', { className: 'quem' }, j.id === me ? 'você' : j.robo ? 'robô' : j.conectado ? '' : 'caiu'),
           h('span', { className: 'pts' }, h('b', {}, String(j.pontos)), ' pts'))))),
+    conversa.botao,
     h('div', { className: 'trocar' },
       h('button', { type: 'button', onclick: trocarSala }, 'Trocar de sala'),
       h('button', { type: 'button', onclick: trocarNome }, 'Trocar nome')),
@@ -461,6 +475,7 @@ setInterval(tickClock, 250)
 /** No computador, a tecla do número escrito no papel vota nele. */
 addEventListener('keydown', (e) => {
   if (game?.fase !== 'votacao' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key)) return
+  if (e.target instanceof HTMLInputElement) return
   acao.querySelector(`[aria-keyshortcuts="${e.key}"]:not(:disabled)`)?.click()
 })
 

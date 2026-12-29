@@ -165,6 +165,19 @@ nome, visual ou conteúdo de jogos existentes.
 - Votam ao acaso, nunca em si mesmos. O voto do robô vale igual ao de um humano.
 - Aparecem no placar, mas nunca são campeões.
 
+### 4.3 Conversa da sala [decidido]
+
+- Fica à direita, embaixo do placar, no computador; no celular abre por um botão ao lado
+  do placar e fecha sozinha quando começa a escrita ou a votação.
+- Para durante a votação e volta no resultado, para ninguém pedir voto nem dizer qual
+  frase é a sua.
+- Até 120 caracteres, com o mesmo filtro de termos das frases, sem links clicáveis e com
+  limite de envios por pessoa, separado do limite do jogo.
+- Quem entra vê as últimas 30 mensagens. Elas ficam só na sala e somem quando ela
+  esvazia. São gravadas junto com a próxima mudança da partida, para não gastar a cota.
+- Cada um pode silenciar alguém, só no próprio aparelho. Robôs não conversam.
+- Denúncia fica para a área administrativa.
+
 ## 5. Como é construído
 
 ### 5.1 Caminhos considerados
@@ -228,12 +241,13 @@ Tudo em TypeScript, num repositório só, com três pacotes:
 
 Mensagens JSON pelo WebSocket. Esse conjunto é o contrato que os apps futuros seguem.
 
-- Cliente → sala: `enviar_frase`, `votar`.
+- Cliente → sala: `enviar_frase`, `votar`, `conversar`.
 - Sala → cliente: `estado` (foto completa ao entrar ou reconectar), `fase` (nova fase,
   com horário de término), `frase_aceita` / `frase_recusada` (com motivo), `progresso`
   (quantos já enviaram ou votaram), `votacao` (frases sem autor), `resultado`
   (autores, marca de robô, votos, pontos, placar), `podio`, `jogadores` (entradas e
-  saídas, com marca de robô), `retomada`, `voto_aceito`, `erro`.
+  saídas, com marca de robô), `retomada`, `voto_aceito`, `conversa` (mensagem nova ou, com `anteriores`, as
+  últimas de antes da entrada), `conversa_recusada` (com motivo), `erro`.
 - A sala nunca envia a frase de um jogador a outro antes da votação, nem o autor antes
   do resultado.
 

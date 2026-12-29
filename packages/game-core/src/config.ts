@@ -1,4 +1,7 @@
 export const MAX_PHRASE = 120
+export const MAX_CHAT = 120
+/** Mensagens da conversa que quem entra ainda vê. */
+export const CHAT_HISTORY = 30
 export const MIN_NICK = 3
 export const MAX_NICK = 16
 

@@ -314,3 +314,77 @@ describe('salas temáticas', () => {
     ])
   })
 })
+
+describe('conversa', () => {
+  const talk = (s: TestSocket, texto: string) => s.send({ tipo: 'conversar', texto })
+
+  test('chega a todos da sala, com autor, e não grava nada por si', async () => {
+    const a = await enter('ana')
+    const b = await enter('bia')
+    const put = await runInDurableObject(a.room, (_, ctx) => vi.spyOn(ctx.storage, 'put'))
+    talk(a.socket, ' oi  gente ')
+    for (const s of [a.socket, b.socket]) {
+      const { mensagens } = await s.next('conversa')
+      expect(mensagens).toEqual([{ id: expect.any(String), autorId: a.userId, apelido: 'ana', texto: 'oi gente' }])
+    }
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  test('quem entra recebe só as 30 últimas, mesmo depois de a sala dormir', async () => {
+    const a = await enter('ana')
+    await runInDurableObject(a.room, async (room, ctx) => {
+      const saved = (await ctx.storage.get<Record<string, unknown>>('sala'))!
+      const chat = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, autorId: 'x', apelido: 'Xis', texto: `n${i}` }))
+      Object.assign((room as unknown as { saved: object }).saved, { ...saved, chat })
+    })
+    talk(a.socket, 'a mais nova')
+    await a.socket.next('conversa')
+    await until(a.room, a.socket, 'escrita')
+    await evictDurableObject(a.room)
+    const { mensagens, anteriores } = await (await enter('bia')).socket.next('conversa')
+    expect(anteriores).toBe(true)
+    expect(mensagens.map((m) => m.texto)).toEqual([...Array.from({ length: 29 }, (_, i) => `n${i + 1}`), 'a mais nova'])
+  })
+
+  test('para na votação e volta no resultado', async () => {
+    const a = await enter('ana')
+    const { sigla } = await until(a.room, a.socket, 'escrita')
+    a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
+    // Todos escreveram: a mesma fase é anunciada de novo, com o fim antecipado.
+    expect((await a.socket.next('fase')).fase).toBe('escrita')
+    await until(a.room, a.socket, 'votacao')
+    talk(a.socket, 'vota na minha')
+    expect(await a.socket.next('conversa_recusada')).toEqual({ tipo: 'conversa_recusada', motivo: 'pausa' })
+    await until(a.room, a.socket, 'resultado')
+    talk(a.socket, 'agora sim')
+    expect((await a.socket.next('conversa')).mensagens[0]!.texto).toBe('agora sim')
+  })
+
+  test('recusa só avisa quem mandou', async () => {
+    const a = await enter('ana')
+    const b = await enter('bia')
+    talk(a.socket, 'porra')
+    expect((await a.socket.next('conversa_recusada')).motivo).toBe('bloqueada')
+    talk(a.socket, 'desculpa')
+    expect((await b.socket.next('conversa')).mensagens.map((m) => m.texto)).toEqual(['desculpa'])
+  })
+
+  test('freia quem dispara, sem gastar a folga das frases', async () => {
+    const a = await enter('ana')
+    const { sigla } = await until(a.room, a.socket, 'escrita')
+    for (let i = 0; i < 40; i++) talk(a.socket, `spam ${i}`)
+    expect((await a.socket.next('conversa_recusada')).motivo).toBe('muitas')
+    a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
+    await a.socket.next('frase_aceita')
+  })
+
+  test('some quando a sala esvazia', async () => {
+    const a = await enter('ana')
+    talk(a.socket, 'tem alguém?')
+    await a.socket.next('conversa')
+    a.socket.close()
+    await vi.waitFor(async () => expect((await stateOf(a.room))!.paused).not.toBeNull())
+    await runDurableObjectAlarm(a.room)
+    expect(await runInDurableObject(a.room, (room) => (room as unknown as { saved: { chat: unknown[] } }).saved.chat)).toEqual([])
+  })
+})

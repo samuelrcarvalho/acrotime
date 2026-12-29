@@ -1,9 +1,13 @@
+import type { ChatError } from './chat'
 import { MAX_MESSAGE } from './config'
 import type { PhraseError } from './phrase'
 import type { PhaseName } from './types'
 
 /** Contrato entre a sala e qualquer cliente (web hoje, Android e iOS depois). */
-export type ClientMsg = { tipo: 'enviar_frase'; texto: string } | { tipo: 'votar'; fraseId: string }
+export type ClientMsg =
+  | { tipo: 'enviar_frase'; texto: string }
+  | { tipo: 'votar'; fraseId: string }
+  | { tipo: 'conversar'; texto: string }
 
 export interface JogadorPublico {
   id: string
@@ -26,6 +30,14 @@ export interface FraseResultado {
 
 export interface FraseAnonima {
   id: string
+  texto: string
+}
+
+export interface MensagemConversa {
+  id: string
+  autorId: string
+  /** Vai junto porque o autor pode já ter saído da sala. */
+  apelido: string
   texto: string
 }
 
@@ -66,6 +78,9 @@ export type ServerMsg =
   | { tipo: 'podio'; campeoes: string[]; jogadores: JogadorPublico[] }
   | { tipo: 'jogadores'; jogadores: JogadorPublico[] }
   | { tipo: 'retomada'; agora: number; terminaEm: number }
+  /** Uma mensagem nova ou, logo depois de 'estado', as últimas de antes da entrada (anteriores). */
+  | { tipo: 'conversa'; mensagens: MensagemConversa[]; anteriores?: true }
+  | { tipo: 'conversa_recusada'; motivo: ChatError | 'pausa' | 'muitas' }
   | { tipo: 'erro'; codigo: ErrorCode }
 
 /** null para qualquer coisa que não seja uma mensagem conhecida e bem formada. */
@@ -80,6 +95,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
   if (typeof data !== 'object' || data === null) return null
   const { tipo, texto, fraseId } = data as Record<string, unknown>
   if (tipo === 'enviar_frase' && typeof texto === 'string') return { tipo, texto }
+  if (tipo === 'conversar' && typeof texto === 'string') return { tipo, texto }
   if (tipo === 'votar' && typeof fraseId === 'string') return { tipo, fraseId }
   return null
 }

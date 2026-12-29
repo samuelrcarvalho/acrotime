@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
-  getPack, humanIds, MAX_HUMANS, nextWakeAt, parseClientMsg, step,
-  type Effect, type GameEvent, type LanguagePack, type MatchState, type ServerMsg,
+  CHAT_HISTORY, checkChat, getPack, humanIds, MAX_HUMANS, nextWakeAt, parseClientMsg, step,
+  type Effect, type GameEvent, type LanguagePack, type MatchState, type MensagemConversa, type ServerMsg,
 } from '@acrotime/game-core'
 import { parseRoomName } from './lobby'
 
@@ -11,17 +11,22 @@ export const CLOSE_IDLE = 4002
 /** Mensagens que cada pessoa pode mandar de uma vez, e em quanto tempo recupera cada uma. */
 const BURST = 20
 const REFILL_MS = 5_000
+/** O mesmo para a conversa, numa folga à parte: papo não pode custar a frase. */
+const CHAT_BURST = 5
+const CHAT_REFILL_MS = 3_000
 
 /** Tudo que a sala guarda, num único valor: cada gravação custa uma linha. */
 interface Saved {
   name: string
   state: MatchState | null
   alarmAt: number | null
+  /** Últimas mensagens. Vão junto na próxima gravação da partida, para a conversa não gastar a cota. */
+  chat: MensagemConversa[]
 }
 
 /** Sala: casca em volta das regras. Recebe eventos, chama step, grava, avisa e agenda. */
 export class Room extends DurableObject<Env> {
-  private saved: Saved = { name: '', state: null, alarmAt: null }
+  private saved: Saved = { name: '', state: null, alarmAt: null, chat: [] }
 
   /** Folga de cada pessoa, só em memória: a sala só dorme quando ninguém manda nada. */
   private quota = new Map<string, { left: number; at: number }>()
@@ -29,7 +34,7 @@ export class Room extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     ctx.blockConcurrencyWhile(async () => {
-      this.saved = (await ctx.storage.get<Saved>('sala')) ?? this.saved
+      this.saved = { ...this.saved, ...(await ctx.storage.get<Saved>('sala')) }
     })
   }
 
@@ -49,13 +54,15 @@ export class Room extends DurableObject<Env> {
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server, [userId])
     await this.apply({ type: 'join', playerId: userId, nick })
+    if (this.saved.chat.length > 0) this.send(server, { tipo: 'conversa', mensagens: this.saved.chat, anteriores: true })
     return new Response(null, { status: 101, webSocket: client })
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const playerId = this.playerOf(ws)
-    if (!this.spend(playerId)) return this.send(ws, { tipo: 'erro', codigo: 'muitas_mensagens' })
     const msg = parseClientMsg(raw)
+    if (msg?.tipo === 'conversar') return this.talk(ws, playerId, msg.texto)
+    if (!this.spend(playerId, BURST, REFILL_MS)) return this.send(ws, { tipo: 'erro', codigo: 'muitas_mensagens' })
     if (!msg) return this.send(ws, { tipo: 'erro', codigo: 'mensagem_invalida' })
     if (msg.tipo === 'enviar_frase') await this.apply({ type: 'submit', playerId, text: msg.texto })
     else await this.apply({ type: 'vote', playerId, phraseId: msg.fraseId })
@@ -83,13 +90,27 @@ export class Room extends DurableObject<Env> {
   }
 
   /** Sem freio, uma pessoa sozinha gastaria as gravações diárias do plano grátis. */
-  private spend(playerId: string): boolean {
+  private spend(key: string, burst: number, refillMs: number): boolean {
     const now = Date.now()
-    const { left, at } = this.quota.get(playerId) ?? { left: BURST, at: now }
-    const available = Math.min(BURST, left + (now - at) / REFILL_MS)
+    const { left, at } = this.quota.get(key) ?? { left: burst, at: now }
+    const available = Math.min(burst, left + (now - at) / refillMs)
     const allowed = available >= 1
-    this.quota.set(playerId, { left: allowed ? available - 1 : available, at: now })
+    this.quota.set(key, { left: allowed ? available - 1 : available, at: now })
     return allowed
+  }
+
+  /** Na votação a conversa para: senão alguém conta qual frase é a sua. */
+  private talk(ws: WebSocket, playerId: string, raw: string) {
+    const refuse = (motivo: Extract<ServerMsg, { tipo: 'conversa_recusada' }>['motivo']) =>
+      this.send(ws, { tipo: 'conversa_recusada', motivo })
+    if (!this.spend(`conversa:${playerId}`, CHAT_BURST, CHAT_REFILL_MS)) return refuse('muitas')
+    const author = this.saved.state?.players.find((p) => p.id === playerId)
+    if (!author || this.saved.state?.phase === 'votacao') return refuse('pausa')
+    const check = checkChat(raw, this.pack())
+    if (!check.ok) return refuse(check.reason)
+    const msg = { id: crypto.randomUUID(), autorId: playerId, apelido: author.nick, texto: check.text }
+    this.saved.chat = [...this.saved.chat, msg].slice(-CHAT_HISTORY)
+    for (const to of this.ctx.getWebSockets()) this.send(to, { tipo: 'conversa', mensagens: [msg] })
   }
 
   private async gone(ws: WebSocket) {
@@ -121,6 +142,7 @@ export class Room extends DurableObject<Env> {
     const wakeAt = nextWakeAt(this.saved.state)
     if (wakeAt === null) {
       this.saved.alarmAt = null
+      this.saved.chat = []
       void storage.deleteAlarm()
       void storage.deleteAll()
       return
