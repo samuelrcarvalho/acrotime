@@ -1,0 +1,286 @@
+# AcroTime — desenho do jogo (MVP)
+
+Data: 2026-12-29 · Status: aprovado; ajustes de planejamento na seção 8, a confirmar
+
+Legenda: **[decidido]** = dito pelo dono do projeto. **[proposta]** = escolha minha
+(Claude), ainda não confirmada; pode ser trocada sem refazer o desenho.
+
+## 1. Intenção
+
+Um jogo de siglas rápido, em tempo real, para qualquer pessoa. A cada rodada o jogo
+sorteia uma sigla e um tema; cada jogador escreve uma frase cujas palavras começam com
+as letras da sigla; todos votam na melhor; depois de algumas rodadas sai um campeão.
+
+A pessoa entra logada, cai numa sala que já está rolando e joga na hora. Se faltar
+gente, robôs completam a sala. O MVP precisa rodar no Cloudflare gastando o mínimo
+possível. O jogo é original: usa a mecânica do gênero "jogo de siglas", sem copiar
+nome, visual ou conteúdo de jogos existentes.
+
+## 2. Objetivos, não-objetivos e anti-objetivos
+
+**Objetivos do MVP**
+- Partida completa jogável em tempo real, em português (pt-BR). [decidido]
+- Entrar com Google. [decidido]
+- Entrada imediata numa sala pública; robôs completam quando falta gente. [decidido]
+- Rodar no Cloudflare, de preferência dentro do plano gratuito. [decidido]
+- Regras do jogo isoladas e prontas para receber o inglês em seguida e servir aos apps
+  Android e iOS no futuro. [decidido o destino; a forma é proposta]
+
+**Não-objetivos (ficam fora deste MVP)**
+- Gamificação: ranking geral, níveis, conquistas, histórico de partidas. [decidido]
+- Páginas, site e visual final. [decidido] Existe só um cliente web mínimo, sem
+  acabamento, para conseguir jogar e testar. [proposta]
+- Apps nativos e o conteúdo do pacote em inglês (a estrutura fica pronta).
+- Salas privadas, convites, chat, robôs com IA, denúncia de jogadores, pagamentos.
+
+**Anti-objetivos (seria fracasso mesmo funcionando)**
+- Sala rodando e gastando sem nenhum humano dentro.
+- Robô se passando por pessoa.
+- Regras amarradas ao Cloudflare ou ao português, impedindo o reuso.
+
+## 3. Regras do jogo
+
+### 3.1 Partida [decidido: 5 a 10 rodadas e campeão no final; o resto é proposta]
+
+- 7 rodadas, com a sigla crescendo: 4, 4, 5, 5, 6, 7, 8 letras.
+- Campeão: o humano com mais pontos somados. Empate: mais votos recebidos na partida;
+  depois, mais rodadas vencidas; persistindo, título dividido. Quem tem 0 ponto não
+  é campeão: se nenhum humano pontuou, o pódio sai sem campeão.
+- Depois do pódio (15 s) a sala começa outra partida sozinha, com quem ficou; todos os
+  pontos zeram.
+
+### 3.2 Fases de uma rodada [proposta]
+
+| Fase | Duração | O que acontece |
+|---|---|---|
+| Sorteio | 3 s | Mostra sigla e tema. |
+| Escrita | 45 / 45 / 50 / 50 / 60 / 70 / 80 s (por rodada) | Cada um envia sua frase; ninguém vê a dos outros. Pode reenviar; vale a última. |
+| Votação | 20 s | Frases em ordem embaralhada, sem autor. Um voto por jogador, nunca na própria; pode trocar até o fim, vale o último. |
+| Resultado | 7 s | Revela autores, votos e pontos da rodada, e o placar da partida. |
+
+- Encerramento antecipado: se todos os humanos conectados já enviaram (ou já votaram),
+  a fase termina 3 s depois. Com isso a partida dura no máximo cerca de 10 minutos e
+  costuma durar menos.
+- O servidor é a única autoridade sobre tempo e estado; o cliente só exibe.
+
+### 3.3 Sorteio da sigla e do tema [proposta]
+
+- Letras sorteadas com peso por idioma, conforme a frequência de palavras que começam
+  com cada letra. No português K, W e Y ficam fora; X, Z, Q, H e U têm peso baixo.
+- No máximo 2 letras iguais numa sigla.
+- Tema sorteado de uma lista do idioma (cerca de 50 no início, por exemplo "Desculpas
+  para chegar atrasado"), sem repetir dentro da partida. O tema orienta quem escreve e
+  quem vota; o jogo não confere se a frase segue o tema.
+
+### 3.4 Conferência da frase
+
+- Palavras ignoradas não contam como letra da sigla. [decidido] Elas podem aparecer em
+  qualquer posição e nunca contam, mesmo que a letra coincidisse. [proposta]
+- Lista inicial em português [proposta, ajustável como dado]: a, o, as, os, um, uma,
+  uns, umas, de, do, da, dos, das, em, no, na, nos, nas, por, pelo, pela, pelos, pelas,
+  para, pra, pro, com, ao, aos, à, às, e, ou, que.
+- Lista inicial em inglês [proposta]: a, an, the, of, in, on, at, to, for, with, by,
+  and, or, that.
+- A frase é válida quando as iniciais das palavras que contam, na ordem, formam
+  exatamente a sigla. Exemplo, sigla `CMSP`: "Comi o Macarrão de Sua Prima" vale.
+- Normalização [proposta]: maiúsculas e minúsculas são equivalentes; acentos e cedilha
+  são removidos na comparação (Á = A, Ç = C); pontuação nas bordas da palavra é
+  ignorada; palavra com hífen conta como uma só, pela primeira letra (guarda-chuva = G).
+- Limites [proposta]: até 120 caracteres; toda palavra que conta precisa começar com
+  letra (números não valem); no máximo tantas palavras ignoradas quantas letras tem a
+  sigla.
+- Frase inválida é recusada na hora, com o motivo, e o jogador pode corrigir enquanto
+  houver tempo. Frases iguais de jogadores diferentes são aceitas e aparecem separadas.
+
+### 3.5 Pontuação (só dentro da partida) [proposta]
+
+- 10 pontos por voto recebido.
+- +20 para a frase mais votada da rodada (em empate, todas as empatadas ganham). Se
+  nenhuma frase válida recebeu voto, ninguém ganha o bônus.
+- +5 de rapidez: entre as frases que receberam pelo menos 1 voto, ganha a que foi
+  enviada mais cedo. Reenviar a frase atualiza o horário de envio.
+- Quem enviou frase mas não votou perde os pontos daquela rodada. Isso desestimula
+  ficar parado. Os votos que essa frase recebeu são anulados para tudo: não contam
+  para "a mais votada", para o bônus de rapidez nem para os desempates do campeão. A
+  mais votada é escolhida só entre as frases de quem votou.
+- "Rodada vencida", usada no desempate, é a rodada em que o jogador levou o +20.
+
+### 3.6 Casos de borda [proposta]
+
+- Nenhuma frase enviada: pula votação, resultado mostra "ninguém enviou", ninguém pontua.
+- Só uma frase: pula votação, o autor ganha 10 pontos.
+- Entrou no meio: pode votar já na rodada em andamento se chegar antes do fim da
+  votação; escreve a partir da próxima rodada; pontos contam dali. Quem entra ainda no
+  sorteio já escreve nessa mesma rodada.
+- Caiu a conexão: lugar e pontos ficam guardados por 60 s; depois disso o jogador sai e
+  perde os pontos da partida. Se ainda há outro humano conectado, a partida segue
+  normalmente nesse intervalo.
+- Caiu o último humano: a partida pausa. A sala guarda quanto tempo faltava na fase,
+  cancela o avanço de fase e fica dormindo, sem robôs jogando. Se algum humano
+  entrar em até 60 s, seja da partida ou novo, a fase retoma do ponto em que parou. Passados 60 s, a
+  partida é descartada.
+- Mesma conta em duas abas ou aparelhos: a conexão nova substitui a antiga.
+- Parado: humano que não envia nem vota por 2 rodadas seguidas é removido da sala.
+
+## 4. Salas e robôs
+
+### 4.1 Salas
+
+- Salas públicas, separadas por idioma. No MVP só pt-BR. [proposta]
+- Até 8 humanos por sala. Quem entra vai para a sala do idioma com mais humanos que
+  ainda tenha vaga; se não houver, abre-se uma nova. [proposta]
+- A sala só roda com pelo menos 1 humano conectado. Sem humanos, ela pausa por até
+  60 s (ver 3.6) e depois descarta a partida. Quando um humano entra numa sala sem
+  partida, começa uma nova na rodada 1 em 3 s, já com robôs. [proposta, apresentada e
+  não contestada]
+
+### 4.2 Robôs [decidido: só fazem número; o resto é proposta]
+
+- A sala mantém no mínimo 4 jogadores: os robôs completam o que falta e saem conforme
+  entram humanos. A troca acontece entre rodadas.
+- Na lista de jogadores, no placar e no resultado aparecem sempre marcados como robôs.
+  Na votação a frase do robô aparece sem autor, como todas as outras, e a marca de robô
+  surge junto com os autores no resultado. Como a lista de jogadores mostra quantos
+  robôs há na sala, ninguém é enganado, e o voto continua sendo pela frase.
+- Frase: molde simples por tamanho de sigla, preenchido com um banco de palavras por
+  letra (mínimo de 30 palavras por letra, com classe gramatical). Válida e sem
+  compromisso de fazer sentido ou seguir o tema. Sem IA.
+- Cada robô recebe, no início da fase, um horário aleatório para enviar ou votar. Esses
+  horários não geram alarmes próprios: sempre que a sala acorda (mensagem de um humano
+  ou fim de fase), ela aplica as ações de robô cujo horário já passou. No fechamento da
+  fase, inclusive no encerramento antecipado, todo robô pendente envia ou vota na hora.
+  Assim os robôs sempre participam de toda rodada e a sala continua com um alarme por
+  fase.
+- Votam ao acaso, nunca em si mesmos. O voto do robô vale igual ao de um humano.
+- Aparecem no placar, mas nunca são campeões.
+
+## 5. Como é construído
+
+### 5.1 Caminhos considerados
+
+- **A. Uma "sala viva" por sala (Durable Object) com WebSocket.** Estado e relógio da
+  sala num só lugar; fases disparadas por alarmes; a sala dorme entre eventos sem
+  cobrar tempo de processamento. Contra: específico do Cloudflare.
+- **B. Sem conexão permanente, cliente perguntando ao servidor a cada 1–2 s.** Mais
+  simples, mas gera requisições e leituras de banco mesmo com todos parados, tem atraso
+  visível e custa mais conforme cresce.
+- Serviço de tempo real de terceiros: descartado por sair do Cloudflare e ter custo
+  próprio.
+
+**Escolhido: A.** [decidido]
+
+### 5.2 Partes [proposta]
+
+Tudo em TypeScript, num repositório só, com três pacotes:
+
+1. **`game-core`** — regras puras, sem dependência de Cloudflare, rede ou relógio:
+   sorteio (recebe a fonte de aleatoriedade), conferência da frase, pontuação, máquina
+   de estados da partida (recebe eventos como "frase enviada" e "tempo esgotou" e
+   devolve o novo estado e o que anunciar) e gerador de frases dos robôs. É o que o
+   inglês e os apps reaproveitam.
+2. **Pacotes de idioma** dentro do `game-core`, como dados: código do idioma, pesos das
+   letras, palavras ignoradas, temas, banco de palavras e moldes dos robôs, nomes dos
+   robôs e lista de termos bloqueados. Adicionar o inglês deve ser só adicionar dados.
+3. **`server`** — um Worker do Cloudflare com:
+   - **Sala** (Durable Object, armazenamento SQLite): guarda o estado da partida,
+     aceita os WebSockets pela API de hibernação e agenda cada mudança de fase com
+     alarme. Não usa `setTimeout`/`setInterval`, que impedem a sala de dormir. Como a
+     memória é descartada ao dormir, o estado vive no armazenamento da sala.
+   - **Recepção** (Durable Object, um por idioma): sabe quais salas existem e quantos
+     humanos cada uma tem, e indica a sala para quem entra.
+   - **Login**: o cliente obtém do Google um token de identidade; o Worker confere a
+     assinatura e emite a própria sessão. Usuários ficam numa tabela D1 (identificador
+     do Google, apelido, data de criação). Nada mais é guardado sobre o jogador.
+   - **Cliente web mínimo** servido pelo mesmo Worker, só para jogar e testar.
+
+- Apelido: no primeiro acesso o jogador escolhe um apelido de 3 a 16 caracteres; o nome
+  da conta Google não é mostrado a outros jogadores. Apelidos não precisam ser únicos.
+  [proposta]
+
+### 5.2.1 Onde o MVP termina [proposta]
+
+- O MVP está pronto quando uma partida completa roda na máquina local (`wrangler dev`),
+  com os testes passando.
+- Para isso existe um login de desenvolvimento, que cria uma sessão sem passar pelo
+  Google. Ele só funciona quando uma variável de ambiente local o liga; em produção
+  essa variável não existe e o caminho responde como inexistente. Os testes usam esse
+  mesmo caminho.
+- O login com Google real é implementado e testado com tokens simulados; a conferência
+  ponta a ponta acontece na publicação.
+- Publicar é a última etapa do plano e só acontece com o pedido do dono do projeto e
+  os pré-requisitos da seção 6: inclui criar o banco D1, configurar segredos e
+  cadastrar as origens autorizadas no Google.
+
+### 5.3 Conversa entre cliente e sala [proposta]
+
+Mensagens JSON pelo WebSocket. Esse conjunto é o contrato que os apps futuros seguem.
+
+- Cliente → sala: `enviar_frase`, `votar`.
+- Sala → cliente: `estado` (foto completa ao entrar ou reconectar), `fase` (nova fase,
+  com horário de término), `frase_aceita` / `frase_recusada` (com motivo), `progresso`
+  (quantos já enviaram ou votaram), `votacao` (frases sem autor), `resultado`
+  (autores, marca de robô, votos, pontos, placar), `podio`, `jogadores` (entradas e
+  saídas, com marca de robô), `retomada`, `voto_aceito`, `erro`.
+- A sala nunca envia a frase de um jogador a outro antes da votação, nem o autor antes
+  do resultado.
+
+### 5.4 Custo
+
+Limites do plano gratuito conferidos na documentação do Cloudflare em 2026-12-29:
+
+- Durable Objects: 100.000 requisições por dia e 13.000 GB-s de duração por dia (cerca
+  de 28 horas de execução ativa somadas). Mensagens recebidas por WebSocket contam 1
+  para cada 20. Sala dormindo não gasta duração.
+- D1: 5 milhões de linhas lidas e 100.000 escritas por dia.
+- Ao estourar um limite diário no plano gratuito, as operações falham até 00:00 UTC. O
+  plano pago tem mínimo de US$ 5 por mês.
+
+O jogo gera pouquíssimo tráfego por jogador (uma frase e um voto por rodada, mais um
+alarme por fase, ou seja, 4 por rodada por sala), então a duração não preocupa. O limite que
+aparece primeiro é o de linhas escritas no armazenamento das salas: 100.000 por dia,
+contando cada gravação de estado e cada alarme agendado. Estimativa: perto de 100
+linhas por partida, ou seja, na ordem de mil partidas por dia no plano gratuito.
+
+### 5.5 Conteúdo impróprio [proposta]
+
+Texto livre de desconhecidos em sala pública. Posição no MVP: lista de termos
+bloqueados por idioma, aplicada à frase e ao apelido no envio, mais os limites de
+tamanho. Denúncia, moderação humana e banimento são não-objetivos agora e precisam
+entrar antes de divulgação ampla.
+
+### 5.6 Testes [proposta]
+
+- `game-core`: testes unitários cobrindo conferência de frase (acentos, hífen, palavras
+  ignoradas, limites), sorteio, pontuação, casos de borda e a partida inteira simulada
+  com relógio e aleatoriedade controlados.
+- `server`: testes da Sala rodando no ambiente de testes do Cloudflare, com clientes
+  simulados jogando uma partida completa.
+
+### 5.7 Dependências previstas [proposta]
+
+TypeScript, Wrangler, Vitest com o ambiente de testes de Workers, e uma biblioteca para
+conferir o token do Google (por exemplo `jose`). Nenhum framework de interface.
+
+## 6. Pré-requisitos que dependem do dono do projeto
+
+- Conta Cloudflare onde publicar.
+- Um "ID de cliente OAuth" criado no Google Cloud Console para o login com Google.
+
+## 7. Deixado para quem for construir
+
+- Estrutura interna de arquivos, nomes de funções e formato exato das tabelas.
+- Redação das mensagens de erro e do conteúdo inicial (temas, banco de palavras, nomes
+  de robôs, termos bloqueados), respeitando os mínimos acima.
+- Formato da sessão emitida após o login.
+- Aparência do cliente mínimo.
+
+## 8. Ajustes feitos ao escrever o plano [proposta]
+
+Mudam regras do texto aprovado e já estão incorporados acima:
+
+1. O voto pode ser trocado até o fim da votação.
+2. Pessoa nova que entra numa sala pausada retoma a partida em andamento.
+3. Quem tem 0 ponto não é campeão.
+4. Quem entra durante o sorteio já escreve naquela rodada.
+5. A mensagem `pausa` saiu (não há ninguém conectado para recebê-la); entraram
+   `voto_aceito` e `erro`.
