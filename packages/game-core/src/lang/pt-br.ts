@@ -1,3 +1,4 @@
+import { ptBRWords } from './pt-br-words'
 import type { LanguagePack } from './types'
 
 export const ptBR: LanguagePack = {
@@ -68,9 +69,18 @@ export const ptBR: LanguagePack = {
     'Como convencer alguém a lavar a louça',
     'O que está escondido embaixo da cama',
   ],
-  botWords: {},
-  botMolds: {},
-  botNames: [],
+  botWords: ptBRWords,
+  botMolds: {
+    4: [['s', 'a', 'v', 's'], ['s', 'v', 's', 'a']],
+    5: [['s', 'a', 'v', 's', 'a'], ['s', 'v', 's', 'v', 's']],
+    6: [['s', 'a', 'v', 's', 'a', 'v'], ['s', 'v', 's', 'a', 'v', 's']],
+    7: [['s', 'a', 'v', 's', 'v', 's', 'a'], ['s', 'v', 's', 'a', 'v', 's', 'a']],
+    8: [['s', 'a', 'v', 's', 'a', 'v', 's', 'a'], ['s', 'v', 's', 'a', 'v', 's', 'v', 's']],
+  },
+  botNames: [
+    'Parafuso', 'Lata Velha', 'Bip Bop', 'Engrenagem', 'Dona Placa', 'Curto-Circuito', 'Zé Bateria',
+    'Pixelino', 'Robervaldo', 'Tia Tomada', 'Faísca', 'Chipado', 'Ferrugem', 'Maria Modem',
+  ],
   // Lista de moderação: insultos e termos discriminatórios recusados em frases e apelidos.
   blockedTerms: [
     'arrombado', 'arrombada', 'babaca', 'bicha', 'boiola', 'boquete', 'buceta', 'cacete',
