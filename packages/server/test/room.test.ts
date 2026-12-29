@@ -1,0 +1,229 @@
+import { applyD1Migrations, evictDurableObject, reset, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
+import { env } from 'cloudflare:workers'
+import { checkPhrase, getPack, type LanguagePack, type MatchState } from '@acrotime/game-core'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { connect, login, openSocket, ORIGIN, type TestSocket } from './helpers'
+
+const pack: LanguagePack = getPack('pt-BR')!
+
+beforeEach(async () => {
+  await reset()
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)
+})
+
+const lobby = () => env.LOBBY.get(env.LOBBY.idFromName('pt-BR'))
+const roomOf = async (userId: string) => env.ROOM.get(env.ROOM.idFromName(await lobby().assign(userId)))
+type RoomStub = Awaited<ReturnType<typeof roomOf>>
+const stateOf = (room: RoomStub) =>
+  runInDurableObject(room, async (_, ctx) => (await ctx.storage.get<{ state: MatchState }>('sala'))?.state ?? null)
+
+/** Frase válida para a sigla, com palavras do banco dos robôs. */
+const phraseFor = (acronym: string) => {
+  const text = [...acronym].map((l) => pack.botWords[l]!.s[0]).join(' ')
+  expect(checkPhrase(text, acronym, pack).ok).toBe(true)
+  return text
+}
+
+async function enter(name: string, nick = name) {
+  const { cookie, userId } = await login(name, nick)
+  const socket = await connect(cookie)
+  const hello = await socket.next('estado')
+  return { cookie, userId, socket, hello, room: await roomOf(userId) }
+}
+
+/** Avança até a fase pedida e devolve a mensagem dela. */
+async function until(room: RoomStub, socket: TestSocket, fase: string) {
+  for (let i = 0; i < 6; i++) {
+    expect(await runDurableObjectAlarm(room)).toBe(true)
+    const msg = await socket.next('fase')
+    if (msg.fase === fase) return msg
+  }
+  throw new Error(`nunca chegou em ${fase}`)
+}
+
+function fakeSocket(ctx: DurableObjectState) {
+  const { 1: server } = new WebSocketPair()
+  ctx.acceptWebSocket(server, ['ana'])
+  return server
+}
+
+test('duas pessoas jogam a partida inteira e a sala segue para outra', async () => {
+  const a = await enter('ana')
+  const b = await enter('bia')
+  expect(b.hello.estado.jogadores.filter((j) => !j.robo).map((j) => j.apelido)).toEqual(['ana', 'bia'])
+  for (let round = 1; round <= 7; round++) {
+    for (const fase of ['escrita', 'votacao', 'resultado']) {
+      await runDurableObjectAlarm(a.room)
+      for (const p of [a, b]) {
+        let msg = await p.socket.next('fase')
+        while (msg.fase !== fase) msg = await p.socket.next('fase')
+        expect(msg.rodada).toBe(round)
+        if (fase === 'escrita') {
+          p.socket.send({ tipo: 'enviar_frase', texto: phraseFor(msg.sigla) })
+          await p.socket.next('frase_aceita')
+        }
+        if (fase === 'votacao') {
+          const { frases, suaFraseId } = await p.socket.next('votacao')
+          expect(suaFraseId).not.toBeNull()
+          p.socket.send({ tipo: 'votar', fraseId: frases.find((f) => f.id !== suaFraseId)!.id })
+          await p.socket.next('voto_aceito')
+        }
+        // Na 1ª rodada ainda são 3 robôs: eles só saem entre rodadas.
+        if (fase === 'resultado') expect((await p.socket.next('resultado')).frases).toHaveLength(round === 1 ? 5 : 4)
+      }
+    }
+    await runDurableObjectAlarm(a.room)
+  }
+  const [pa, pb] = [await a.socket.next('podio'), await b.socket.next('podio')]
+  expect(pa.campeoes.length).toBeGreaterThan(0)
+  expect(pa).toEqual(pb)
+  await runDurableObjectAlarm(a.room)
+  expect(await a.socket.next('fase')).toMatchObject({ fase: 'sorteio', rodada: 1 })
+})
+
+test('dorme no meio da escrita e acorda sabendo de tudo', async () => {
+  const a = await enter('ana')
+  const { sigla } = await until(a.room, a.socket, 'escrita')
+  await evictDurableObject(a.room)
+  a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
+  await a.socket.next('frase_aceita')
+  expect((await stateOf(a.room))!.acronym).toBe(sigla)
+})
+
+test('segunda aba substitui a primeira sem derrubar o jogador', async () => {
+  const a = await enter('ana')
+  const second = await connect(a.cookie)
+  expect(await a.socket.closed).toBe(4001)
+  await second.next('estado')
+  a.socket.close()
+  // Uma volta completa garante que o fechamento da primeira já foi processado.
+  second.raw('x')
+  await second.next('erro')
+  const state = await stateOf(a.room)
+  expect(state!.paused).toBeNull()
+  expect(state!.players.find((p) => p.id === a.userId)!.disconnectedAt).toBeNull()
+})
+
+describe('queda do único jogador', () => {
+  const dropped = async () => {
+    const a = await enter('ana')
+    await until(a.room, a.socket, 'escrita')
+    a.socket.close()
+    await vi.waitFor(async () => expect((await stateOf(a.room))!.paused).not.toBeNull())
+    return a
+  }
+
+  test('pausa, e a volta retoma na mesma sala', async () => {
+    const a = await dropped()
+    const alarm = await runInDurableObject(a.room, (_, ctx) => ctx.storage.getAlarm())
+    expect(alarm! - Date.now()).toBeGreaterThan(50_000)
+    expect(alarm! - Date.now()).toBeLessThanOrEqual(60_000)
+    const back = await connect(a.cookie)
+    await back.next('retomada')
+    expect(await back.next('estado')).toMatchObject({ estado: { fase: 'escrita', rodada: 1 } })
+    expect((await stateOf(a.room))!.paused).toBeNull()
+  })
+
+  test('sem volta, a sala some por completo', async () => {
+    const a = await dropped()
+    await runDurableObjectAlarm(a.room)
+    await runInDurableObject(a.room, async (_, ctx) => {
+      expect((await ctx.storage.list()).size).toBe(0)
+      expect(await ctx.storage.getAlarm()).toBeNull()
+    })
+    const next = await roomOf('outra-pessoa')
+    expect(next.id.equals(a.room.id)).toBe(false)
+  })
+})
+
+test('mensagens inválidas dão erro e a sala continua viva', async () => {
+  const a = await enter('ana')
+  const { sigla } = await until(a.room, a.socket, 'escrita')
+  for (const bad of ['{', '[]', new ArrayBuffer(8), 'x'.repeat(5000)]) {
+    a.socket.raw(bad)
+    expect((await a.socket.next('erro')).codigo).toBe('mensagem_invalida')
+  }
+  a.socket.send({ tipo: 'votar', fraseId: 'f1' })
+  expect((await a.socket.next('erro')).codigo).toBe('fora_de_fase')
+  a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
+  await a.socket.next('frase_aceita')
+})
+
+test('quem fica parado 2 rodadas é desconectado com 4002', async () => {
+  const a = await enter('ana')
+  for (let i = 0; i < 10 && (await stateOf(a.room)); i++) await runDurableObjectAlarm(a.room)
+  expect(await a.socket.closed).toBe(4002)
+  expect(await stateOf(a.room)).toBeNull()
+})
+
+test('fechamento que chega depois de a sala esvaziar e dormir não causa erro', async () => {
+  const a = await enter('ana')
+  await runInDurableObject(a.room, (_, ctx) => ctx.storage.deleteAll())
+  await evictDurableObject(a.room)
+  await runInDurableObject(a.room, async (room, ctx) => {
+    await room.webSocketClose(fakeSocket(ctx))
+    expect((await ctx.storage.list()).size).toBe(0)
+  })
+})
+
+test('a nona pessoa vai para outra sala', async () => {
+  const eight = []
+  for (let i = 0; i < 8; i++) eight.push(await enter(`pessoa${i}`))
+  const first = eight[0]!.room.id
+  expect(eight.every((p) => p.room.id.equals(first))).toBe(true)
+  expect((await enter('nona')).room.id.equals(first)).toBe(false)
+})
+
+test('sala cheia que a Recepção não sabia: a pessoa ainda consegue entrar', async () => {
+  const eight = []
+  for (let i = 0; i < 8; i++) eight.push(await enter(`pessoa${i}`))
+  const full = await lobby().assign(eight[0]!.userId)
+  await lobby().report(full, [eight[0]!.userId])
+  expect((await enter('nona')).room.id.equals(eight[0]!.room.id)).toBe(false)
+})
+
+test('apelido fora do ASCII chega intacto', async () => {
+  const a = await enter('ana')
+  const b = await enter('joao', 'João 😀')
+  const { jogadores } = await a.socket.next('jogadores')
+  expect(jogadores.find((j) => j.id === b.userId)!.apelido).toBe('João 😀')
+})
+
+test('só mexe no alarme quando o horário muda', async () => {
+  const a = await enter('ana')
+  const b = await enter('bia')
+  const { sigla } = await until(a.room, a.socket, 'escrita')
+  const spy = await runInDurableObject(a.room, (_, ctx) => vi.spyOn(ctx.storage, 'setAlarm'))
+  a.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
+  await a.socket.next('frase_aceita')
+  expect(spy).not.toHaveBeenCalled()
+  b.socket.send({ tipo: 'enviar_frase', texto: phraseFor(sigla) })
+  await b.socket.next('frase_aceita')
+  expect(spy).toHaveBeenCalledTimes(1)
+})
+
+test('quem fecha a conexão recebe a confirmação', async () => {
+  const a = await enter('ana')
+  a.socket.close()
+  expect(await a.socket.closed).toBe(1000)
+})
+
+describe('porta de entrada', () => {
+  test('recusas', async () => {
+    const { cookie } = await login('ana')
+    const semApelido = (await login('bia', 'x')).cookie
+    expect((await openSocket({ upgrade: 'h2c', cookie })).status).toBe(426)
+    expect((await openSocket({})).status).toBe(401)
+    expect((await openSocket({ cookie: semApelido })).status).toBe(403)
+    expect((await openSocket({ cookie, origin: 'https://mal.example' })).status).toBe(403)
+    expect((await openSocket({ cookie, origin: ORIGIN })).status).toBe(101)
+  })
+
+  test('identidade enviada pelo cliente é descartada', async () => {
+    const { cookie, userId } = await login('ana')
+    const res = await openSocket({ cookie, 'x-usuario': 'outra', 'x-apelido': 'Outra', 'x-sala': 'pt-BR:minha' })
+    expect(res.status).toBe(101)
+    const state = await stateOf(await roomOf(userId))
+    expect(state!.players.filter((p) => !p.isBot).map((p) => [p.id, p.nick])).toEqual([[userId, 'ana']])
+  })
+})
