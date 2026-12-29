@@ -6,6 +6,7 @@ import {
 import { GERAL, lerCatalogo, pacoteDe } from './catalogo'
 import { parseRoomName } from './lobby'
 import { guardarDenuncia, quaisBloqueados } from './moderacao'
+import { versoesDe } from './users'
 
 export const CLOSE_REPLACED = 4001
 export const CLOSE_IDLE = 4002
@@ -66,10 +67,11 @@ export class Room extends DurableObject<Env> {
     for (const old of this.ctx.getWebSockets(userId)) old.close(CLOSE_REPLACED, 'substituida')
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server, [userId])
+    server.serializeAttachment(Number(req.headers.get('x-versao')))
     await this.apply({ type: 'join', playerId: userId, nick })
     if (this.saved.chat.length > 0) this.send(server, { tipo: 'conversa', mensagens: this.saved.chat, anteriores: true })
-    // De novo, já com a conexão aceita: um bloqueio gravado no meio da entrada não escapa.
-    await this.evictBlocked([userId])
+    // De novo, já com a conexão aceita: um bloqueio ou uma saída no meio da entrada não escapa.
+    await this.evict([userId])
     return new Response(null, { status: 101, webSocket: client })
   }
 
@@ -101,7 +103,7 @@ export class Room extends DurableObject<Env> {
     // O alarme pode tocar alguns milissegundos antes; ele sempre avança a fase que o agendou.
     const now = Math.max(Date.now(), nextWakeAt(this.saved.state) ?? 0)
     this.saved.alarmAt = null
-    await this.evictBlocked(humanIds(this.saved.state))
+    await this.evict(humanIds(this.saved.state))
     await this.apply({ type: 'tick' }, now)
   }
 
@@ -168,12 +170,19 @@ export class Room extends DurableObject<Env> {
     await this.apply({ type: 'disconnect', playerId: userId })
   }
 
-  private async evictBlocked(ids: string[]) {
+  /** Tira quem foi bloqueado e quem tem a sessão cancelada, das pessoas indicadas. */
+  private async evict(ids: string[]) {
     try {
-      for (const id of await quaisBloqueados(this.env.DB, ids)) await this.block(id)
+      const [blocked, versions] = await Promise.all([quaisBloqueados(this.env.DB, ids), versoesDe(this.env.DB, ids)])
+      for (const id of ids) {
+        if (blocked.includes(id)) await this.block(id)
+        else if (this.ctx.getWebSockets(id).some((ws) => ws.readyState === WebSocket.OPEN && ws.deserializeAttachment() !== versions.get(id))) {
+          await this.signOut(id)
+        }
+      }
     } catch (error) {
       // O jogo segue; a próxima troca de fase confere de novo.
-      console.error('falha ao conferir bloqueios', error)
+      console.error('falha ao conferir quem pode ficar', error)
     }
   }
 

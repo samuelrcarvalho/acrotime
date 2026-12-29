@@ -203,7 +203,8 @@ nome, visual ou conteúdo de jogos existentes.
 - "Minha conta": trocar nome, ligar o Google, sair e apagar. A conta Google apagada mantém só o vínculo com o
   código por até dois dias, ou enquanto houver denúncia ou bloqueio.
 - Sessão: 30 dias, renovada a cada visita, até um ano. `usuarios.sessao` é a versão que vale: sair, apagar e ligar
-  o Google mudam a versão, cancelam as cópias e fecham o jogo nas outras abas (código 4004).
+  o Google mudam a versão, cancelam as cópias e fecham o jogo nas outras abas (código 4004). A sala confere a
+  versão logo após a entrada e a cada troca de fase, como faz com os bloqueios.
 - `trocas` leva para a conta Google uma denúncia feita ao código que a pessoa tinha antes.
 
 ## 5. Como é construído

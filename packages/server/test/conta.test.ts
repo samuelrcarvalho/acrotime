@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:workers'
-import { createScheduledController } from 'cloudflare:test'
+import { createScheduledController, runDurableObjectAlarm } from 'cloudflare:test'
 import { describe, expect, test } from 'vitest'
 import worker from '../src/index'
 import { createSession } from '../src/auth'
-import { call, connect, cookieOf, login } from './helpers'
+import { call, connect, cookieOf, login, TestSocket } from './helpers'
 
 const entrar = (body: object) => call('POST', '/auth/anonimo', { body })
 /** O login de desenvolvimento passa pelo mesmo caminho da conta Google. */
@@ -197,6 +197,34 @@ describe('com o jogo aberto em outra aba', () => {
       const aba = await connect(cookie)
       expect((await agir(cookie)).ok, nome).toBe(true)
       expect(await aba.closed, nome).toBe(4004)
+    }
+  })
+
+  test('sair no meio da entrada em outra aba não deixa a conexão passar', async () => {
+    const { userId } = await login('meio-da-entrada')
+    const lobby = env.LOBBY.get(env.LOBBY.idFromName('pt-BR'))
+    const nome = await lobby.assign(userId)
+    // O Worker conferiu a versão 0; antes de a sala aceitar, a pessoa saiu.
+    await env.DB.prepare('UPDATE usuarios SET sessao = 1 WHERE id = ?').bind(userId).run()
+    const conectar = async (versao: string) => {
+      const headers = { upgrade: 'websocket', 'x-sala': nome, 'x-usuario': userId, 'x-apelido': 'meio', 'x-versao': versao }
+      return new TestSocket((await env.ROOM.get(env.ROOM.idFromName(nome)).fetch('https://sala/', { headers })).webSocket!)
+    }
+    expect(await (await conectar('0')).closed).toBe(4004)
+    const valida = await conectar('1')
+    await valida.next('estado')
+    await runDurableObjectAlarm(env.ROOM.get(env.ROOM.idFromName(nome)))
+    await valida.next('fase')
+  })
+
+  test('se fechar o jogo falhou, a próxima troca de fase tira', async () => {
+    for (const mudanca of ['UPDATE usuarios SET sessao = sessao + 1 WHERE id = ?', 'DELETE FROM usuarios WHERE id = ?']) {
+      const { cookie, userId } = await login('fase-tira')
+      const aba = await connect(cookie)
+      const [nome] = await env.LOBBY.get(env.LOBBY.idFromName('pt-BR')).roomsOf(userId)
+      await env.DB.prepare(mudanca).bind(userId).run()
+      await runDurableObjectAlarm(env.ROOM.get(env.ROOM.idFromName(nome!)))
+      expect(await aba.closed, mudanca).toBe(4004)
     }
   })
 

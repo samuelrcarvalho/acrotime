@@ -149,7 +149,7 @@ async function enterRoom(req: Request, env: Env): Promise<Response> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const name = await lobby.assign(user.id, universeId)
     // Cabeçalhos novos: nada do que o cliente mandou chega à sala.
-    const headers = { upgrade: 'websocket', 'x-sala': name, 'x-usuario': user.id, 'x-apelido': encodeURIComponent(user.nick) }
+    const headers = { upgrade: 'websocket', 'x-sala': name, 'x-usuario': user.id, 'x-versao': String(user.versao), 'x-apelido': encodeURIComponent(user.nick) }
     const res = await env.ROOM.get(env.ROOM.idFromName(name)).fetch('https://sala/', { headers })
     if (res.status !== 409) return res
   }

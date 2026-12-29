@@ -91,6 +91,16 @@ export async function apagarUsuario(db: D1Database, id: string, now: number): Pr
   ])
 }
 
+/** Versão das sessões que valem para cada pessoa. Quem apagou a conta não aparece. */
+export async function versoesDe(db: D1Database, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map()
+  const { results } = await db
+    .prepare(`SELECT id, sessao FROM usuarios WHERE id IN (${ids.map(() => '?').join(', ')})`)
+    .bind(...ids)
+    .all<{ id: string; sessao: number }>()
+  return new Map(results.map((r) => [r.id, r.sessao]))
+}
+
 /** Cancela todas as sessões da pessoa, em qualquer aparelho. */
 export async function cancelarSessoes(db: D1Database, id: string): Promise<void> {
   await db.prepare('UPDATE usuarios SET sessao = sessao + 1 WHERE id = ?').bind(id).run()
