@@ -268,7 +268,7 @@ async function minhaConta() {
     nome,
     ...(conta.tipo === 'google' ? [] : [comGoogle('Ligue uma conta Google para usar seu nome em outro aparelho:')]),
     h('div', { className: 'conta' },
-      h('button', { type: 'button', onclick: () => encerrar('POST', '/auth/sair', conta.tipo === 'google' ? 'Sair da conta neste aparelho?' : 'Sem conta Google, não dá para voltar a este nome depois. Sair mesmo assim?') }, 'Sair'),
+      h('button', { type: 'button', onclick: () => encerrar('POST', '/auth/sair', conta.tipo === 'google' ? 'Sair da conta em todos os aparelhos?' : 'Sem conta Google, não dá para voltar a este nome depois. Sair mesmo assim?') }, 'Sair'),
       h('button', { type: 'button', onclick: () => encerrar('DELETE', '/api/conta', 'Apagar sua conta? Seu nome e seu e-mail são apagados, e não dá para desfazer.') }, 'Apagar minha conta')),
     error,
   )

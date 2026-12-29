@@ -2,7 +2,8 @@ import { env } from 'cloudflare:workers'
 import { createScheduledController } from 'cloudflare:test'
 import { describe, expect, test } from 'vitest'
 import worker from '../src/index'
-import { call, cookieOf } from './helpers'
+import { createSession } from '../src/auth'
+import { call, connect, cookieOf, login } from './helpers'
 
 const entrar = (body: object) => call('POST', '/auth/anonimo', { body })
 /** O login de desenvolvimento passa pelo mesmo caminho da conta Google. */
@@ -144,4 +145,105 @@ test('cada visita renova a sessão', async () => {
   const cookie = cookieOf(await entrar({ apelido: 'Volta' }))
   expect((await eu(cookie)).headers.get('set-cookie')).toMatch(/^sessao=.+Max-Age=2592000/)
   expect((await eu('')).headers.get('set-cookie')).toBeNull()
+})
+
+describe('sessões', () => {
+  const sair = (cookie: string) => call('POST', '/auth/sair', { headers: { cookie } })
+
+  test('sair cancela também as cópias do cookie, e as já renovadas', async () => {
+    const cookie = cookieOf(await entrar({ apelido: 'Copia' }))
+    const renovada = cookieOf(await eu(cookie))
+    expect((await sair(cookie)).status).toBe(204)
+    for (const c of [cookie, renovada]) expect((await eu(c)).status).toBe(401)
+    expect((await sair('')).status).toBe(204)
+  })
+
+  test('ligar o Google cancela o cookie de antes, e o novo vale', async () => {
+    const antes = cookieOf(await entrar({ apelido: 'Antes' }))
+    const depois = cookieOf(await google('g-sessao', antes))
+    expect((await eu(antes)).status).toBe(401)
+    expect((await eu(depois)).status).toBe(200)
+  })
+
+  test('sessão de antes desta mudança continua valendo', async () => {
+    const { id } = await (await entrar({ apelido: 'Veterana' })).json<any>()
+    const { SignJWT } = await import('jose')
+    const token = await new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(id).setIssuedAt().setExpirationTime('30d')
+      .sign(new TextEncoder().encode(env.SESSION_SECRET))
+    expect((await eu(`sessao=${token}`)).status).toBe(200)
+  })
+
+  test('renovar não passa de um ano desde a entrada', async () => {
+    const { id } = await (await entrar({ apelido: 'Fiel' })).json<any>()
+    const ha = async (dias: number) =>
+      `sessao=${await createSession(id, env.SESSION_SECRET!, { inicio: Math.floor(Date.now() / 1000) - dias * 86400 })}`
+    expect((await eu(await ha(366))).status).toBe(401)
+    const quase = await eu(await ha(364))
+    expect(quase.status).toBe(200)
+    const payload = JSON.parse(atob(cookieOf(quase).split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/')))
+    expect(Date.now() / 1000 - payload.inicio).toBeGreaterThan(363 * 86400)
+  })
+})
+
+describe('com o jogo aberto em outra aba', () => {
+  test('apagar a conta, sair ou trocar por outra tira da partida', async () => {
+    const acoes: [string, (cookie: string) => Promise<Response>][] = [
+      ['apagar', apagar],
+      ['sair', (cookie) => call('POST', '/auth/sair', { headers: { cookie } })],
+      ['trocar', async (cookie) => { await google('g-aba'); return google('g-aba', cookie) }],
+    ]
+    for (const [nome, agir] of acoes) {
+      const cookie = cookieOf(await entrar({ apelido: 'Duas Abas' }))
+      const aba = await connect(cookie)
+      expect((await agir(cookie)).ok, nome).toBe(true)
+      expect(await aba.closed, nome).toBe(4004)
+    }
+  })
+
+  test('denúncia tardia ainda alcança a conta Google', async () => {
+    const vitima = await login('vitima-tardia')
+    const sv = await connect(vitima.cookie)
+    const { id: contaId } = await (await google('g-tardia')).json<any>()
+
+    const chegar = async (cookie: string, id: string) => {
+      const s = await connect(cookie)
+      s.send({ tipo: 'conversar', texto: 'ofensa' })
+      for (;;) if ((await sv.next('conversa')).mensagens.some((m) => m.autorId === id)) break
+    }
+    // Trocou o acesso sem conta pela conta que já tinha.
+    const visita = await entrar({ apelido: 'Esperto' })
+    const { id: visitaId } = await visita.json<any>()
+    await chegar(cookieOf(visita), visitaId)
+    await google('g-tardia', cookieOf(visita))
+    sv.send({ tipo: 'denunciar', jogadorId: visitaId, motivo: 'ofensa' })
+    await sv.next('denuncia_recebida')
+    const [d] = await linhas('denuncias', 'denunciado_id', contaId)
+    expect(d!.conversa).toContain(contaId)
+    expect(d!.conversa).not.toContain(visitaId)
+
+    // Apagou a conta Google logo depois de ofender.
+    const outra = await google('g-tardia-2', cookieOf(await entrar({ apelido: 'Ligeiro' })))
+    const { id: outraId } = await outra.json<any>()
+    await chegar(cookieOf(outra), outraId)
+    await apagar(cookieOf(outra))
+    sv.send({ tipo: 'denunciar', jogadorId: outraId, motivo: 'ofensa' })
+    await sv.next('denuncia_recebida')
+    expect((await (await google('g-tardia-2')).json<any>()).id).toBe(outraId)
+  })
+
+  test('a limpeza diária apaga o vínculo e a troca depois de um dia', async () => {
+    const conta = await google('g-faxina', cookieOf(await entrar({ apelido: 'Faxina' })))
+    const { id } = await conta.json<any>()
+    await env.DB.prepare('UPDATE usuarios SET criado_em = 1 WHERE id = ?').bind(id).run()
+    await env.DB.prepare("INSERT INTO trocas VALUES ('t-velha', 'x', 1), ('t-nova', 'x', ?)").bind(Date.now()).run()
+    await apagar(cookieOf(conta))
+    const faxina = () => worker.scheduled(createScheduledController(), env)
+    await faxina()
+    expect(await linhas('usuarios', 'id', id)).toHaveLength(1)
+    expect(await linhas('trocas', 'antigo_id', 't-velha')).toEqual([])
+    expect(await linhas('trocas', 'antigo_id', 't-nova')).toHaveLength(1)
+    await env.DB.prepare('UPDATE usuarios SET apagada_em = 1 WHERE id = ?').bind(id).run()
+    await faxina()
+    expect(await linhas('usuarios', 'id', id)).toEqual([])
+  })
 })

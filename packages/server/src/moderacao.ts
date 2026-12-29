@@ -14,11 +14,15 @@ export interface NovaDenuncia {
 
 /** Repetir uma denúncia ainda aberta não cria outra. */
 export async function guardarDenuncia(db: D1Database, d: NovaDenuncia, agora: number): Promise<void> {
+  // A pessoa pode ter passado para a conta Google dela depois de escrever.
+  const troca = await db.prepare('SELECT novo_id AS id FROM trocas WHERE antigo_id = ?').bind(d.denunciadoId).first<{ id: string }>()
+  const alvo = troca?.id ?? d.denunciadoId
+  const conversa = d.conversa.map((m) => (m.autorId === d.denunciadoId ? { ...m, autorId: alvo } : m))
   await db
     .prepare(
       `INSERT INTO denuncias (id, criada_em, sala, denunciante_id, denunciado_id, denunciado_apelido, motivo, conversa)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-    .bind(crypto.randomUUID(), agora, d.sala, d.denuncianteId, d.denunciadoId, d.apelido, d.motivo, JSON.stringify(d.conversa))
+    .bind(crypto.randomUUID(), agora, d.sala, d.denuncianteId, alvo, d.apelido, d.motivo, JSON.stringify(conversa))
     .run()
 }
 

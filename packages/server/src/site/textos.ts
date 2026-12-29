@@ -7,8 +7,8 @@ import { html, type Html } from './html'
  * Quem responde pelo site e por onde falar com ele. Enquanto faltar um dos dois, privacidade e termos
  * aparecem marcados como rascunho e ficam fora dos buscadores.
  */
-const RESPONSAVEL: string | null = null
-const CONTATO: string | null = null
+const RESPONSAVEL: string | null = 'Samuel Carvalho'
+const CONTATO: string | null = 'acrotime@tomzin.com.br'
 export const RASCUNHO = RESPONSAVEL === null || CONTATO === null
 
 const ATUALIZADO = '29 de dezembro de 2026'
@@ -91,7 +91,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <li><strong>Seu nome no jogo</strong>, um código aleatório que identifica você e a data em que entrou. Não pedimos nome verdadeiro nem telefone.</li>
 <li><strong>Seu e-mail, só se você quiser informar.</strong> Serve para a gente saber quem joga e poder falar com você sobre o jogo. Não mandamos propaganda nem mostramos o e-mail a outros jogadores, e não conferimos se ele é seu.</li>
 <li><strong>Sua conta Google, só se você entrar com ela.</strong> Guardamos o código que o Google dá à sua conta, para reconhecer você em outro aparelho. O Google também envia seu nome, e-mail e foto, que não guardamos.</li>
-<li><strong>Um cookie de sessão</strong>, que serve para o jogo reconhecer você. Ele dura 30 dias, contados da sua última visita. Sair apaga esse cookie.</li>
+<li><strong>Um cookie de sessão</strong>, que serve para o jogo reconhecer você. Ele dura 30 dias, contados da sua última visita, e no máximo um ano. Sair cancela o acesso em todos os aparelhos.</li>
 <li><strong>A última sala escolhida</strong>, só no seu aparelho.</li>
 <li><strong>Frases, votos e mensagens</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia, a não ser que alguém denuncie.</li>
 <li><strong>Denúncias</strong>: o motivo, o código de quem denunciou, o nome e o código de quem foi denunciado e as últimas mensagens da sala, com o nome de quem escreveu. Só a nossa equipe vê, e apagamos tudo depois de 90 dias.</li>
@@ -108,7 +108,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <p>Hoje não há propaganda, e não vendemos dados. Se isso mudar, esta página muda antes.</p>
 <h2>Seus direitos</h2>
 <p>Em <strong>Minha conta</strong>, dentro do jogo, você vê os seus dados, troca o nome e apaga a conta na hora. Também dá para pedir pelo contato acima. Seu nome, seu código e o e-mail informado ficam guardados até você apagar.</p>
-<p>Apagar a conta não apaga as denúncias dos últimos 90 dias nem os bloqueios. Se uma conta Google foi denunciada ou bloqueada, guardamos também o código dela, sem o nome, só para o bloqueio continuar valendo. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
+<p>Apagar a conta não apaga as denúncias dos últimos 90 dias nem os bloqueios. O código da conta Google, sem o nome, fica guardado por até dois dias, para denúncias que ainda cheguem. Se a conta foi denunciada ou bloqueada, ele fica enquanto a denúncia ou o bloqueio existir. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
 <h2>Crianças e adolescentes</h2>
 <p>O AcroTime não é feito para menores de 13 anos. De 13 a 17, jogue com a autorização de um responsável. Se você é responsável por alguém que usou o jogo sem permissão, fale com a gente para apagarmos os dados.</p>`,
   },

@@ -10,6 +10,8 @@ import { guardarDenuncia, quaisBloqueados } from './moderacao'
 export const CLOSE_REPLACED = 4001
 export const CLOSE_IDLE = 4002
 export const CLOSE_BLOCKED = 4003
+/** Saiu, apagou a conta ou trocou de conta em outra aba. */
+export const CLOSE_SIGNED_OUT = 4004
 
 /** Mensagens que cada pessoa pode mandar de uma vez, e em quanto tempo recupera cada uma. */
 const BURST = 20
@@ -153,7 +155,16 @@ export class Room extends DurableObject<Env> {
   /** Chamada pela administração. As mensagens da pessoa também saem do histórico. */
   async block(userId: string): Promise<void> {
     this.saved.chat = this.saved.chat.filter((m) => m.autorId !== userId)
-    for (const ws of this.ctx.getWebSockets(userId)) ws.close(CLOSE_BLOCKED, 'bloqueado')
+    await this.leave(userId, CLOSE_BLOCKED)
+  }
+
+  /** As mensagens ficam: alguém ainda pode denunciá-las. */
+  async signOut(userId: string): Promise<void> {
+    await this.leave(userId, CLOSE_SIGNED_OUT)
+  }
+
+  private async leave(userId: string, code: number) {
+    for (const ws of this.ctx.getWebSockets(userId)) ws.close(code)
     await this.apply({ type: 'disconnect', playerId: userId })
   }
 

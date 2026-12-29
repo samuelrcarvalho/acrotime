@@ -200,8 +200,11 @@ nome, visual ou conteúdo de jogos existentes.
   tabela `cadastros`. Confirmar por código exige envio de e-mail, que é pago; fica para depois.
 - Google: guarda só o código (`sub`). Quem jogava sem conta mantém o nome ao ligar; se a conta já existia, vale
   a que existia. O bloqueio vai junto.
-- "Minha conta": trocar nome, ligar o Google, sair e apagar. Conta Google bloqueada ou denunciada, ao ser apagada,
-  mantém só o vínculo com o código, até a limpeza diária poder removê-lo.
+- "Minha conta": trocar nome, ligar o Google, sair e apagar. A conta Google apagada mantém só o vínculo com o
+  código por até dois dias, ou enquanto houver denúncia ou bloqueio.
+- Sessão: 30 dias, renovada a cada visita, até um ano. `usuarios.sessao` é a versão que vale: sair, apagar e ligar
+  o Google mudam a versão, cancelam as cópias e fecham o jogo nas outras abas (código 4004).
+- `trocas` leva para a conta Google uma denúncia feita ao código que a pessoa tinha antes.
 
 ## 5. Como é construído
 

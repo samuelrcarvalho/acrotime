@@ -5,7 +5,7 @@ import { GERAL, lerCatalogo } from './catalogo'
 import { apagarDenunciasAntigas, estaBloqueado } from './moderacao'
 import { sitePage } from './site'
 import {
-  apagarContasVazias, apagarUsuario, createGuest, entrarComGoogle, getUser, lerConta, lerEmail, setNick, type User,
+  apagarContasVazias, apagarUsuario, cancelarSessoes, createGuest, entrarComGoogle, getUser, lerConta, lerEmail, setNick, type User,
 } from './users'
 
 /** Único idioma do MVP. */
@@ -44,18 +44,32 @@ async function overLimit(req: Request, limiter: RateLimit): Promise<boolean> {
   return ip !== null && !(await limiter.limit({ key: networkOf(ip) })).success
 }
 
-async function currentUser(req: Request, env: Env): Promise<User | null> {
-  const id = await readSession(req, env.SESSION_SECRET)
-  return id ? getUser(env.DB, id) : null
+/** A pessoa e quando ela entrou, se a sessão ainda vale. */
+async function currentSession(req: Request, env: Env): Promise<{ user: User; inicio: number } | null> {
+  const session = await readSession(req, env.SESSION_SECRET)
+  const user = session && (await getUser(env.DB, session.userId))
+  return user && user.versao === session.versao ? { user, inicio: session.inicio } : null
 }
 
-async function signIn(req: Request, env: Env, load: () => Promise<User>): Promise<Response> {
+const currentUser = async (req: Request, env: Env): Promise<User | null> => (await currentSession(req, env))?.user ?? null
+
+/** Fecha o jogo aberto em outras abas. Se falhar, a pessoa sai quando a conexão cair, porque a sessão já não vale. */
+async function closeGames(env: Env, userId: string): Promise<void> {
+  try {
+    const rooms = await lobbyOf(env).roomsOf(userId)
+    await Promise.all(rooms.map((name) => env.ROOM.get(env.ROOM.idFromName(name)).signOut(userId)))
+  } catch (error) {
+    console.error('falha ao fechar o jogo de quem saiu', error)
+  }
+}
+
+async function signIn(req: Request, env: Env, load: () => Promise<User>, inicio?: number): Promise<Response> {
   if (!isUsableSecret(env.SESSION_SECRET)) {
     console.error('SESSION_SECRET ausente ou com menos de 32 caracteres')
     return empty(500)
   }
   const user = await load()
-  const [token, bloqueado] = await Promise.all([createSession(user.id, env.SESSION_SECRET), estaBloqueado(env.DB, user.id)])
+  const [token, bloqueado] = await Promise.all([createSession(user.id, env.SESSION_SECRET, { versao: user.versao, inicio }), estaBloqueado(env.DB, user.id)])
   return Response.json(
     { id: user.id, apelido: user.nick, ...(bloqueado && { bloqueado }) },
     { headers: { 'set-cookie': sessionCookie(req, token) } })
@@ -74,20 +88,29 @@ async function guestLogin(req: Request, env: Env): Promise<Response> {
   return signIn(req, env, () => createGuest(env.DB, check.nick, email, Date.now()))
 }
 
+/** `sub` já conferido. Quem jogava sem conta neste aparelho leva o nome, ou passa para a conta que já tinha. */
+function accountLogin(req: Request, env: Env, sub: string): Promise<Response> {
+  return signIn(req, env, async () => {
+    const before = await currentUser(req, env)
+    const user = await entrarComGoogle(env.DB, sub, before, Date.now())
+    if (before) await closeGames(env, before.id)
+    return user
+  })
+}
+
 async function googleLogin(req: Request, env: Env): Promise<Response> {
   const credential = await readField(req, 'credential')
   if (credential === null) return empty(400)
   if (await overLimit(req, env.LIMITE_ENTRADAS)) return empty(429)
   const sub = env.GOOGLE_CLIENT_ID ? await verifyGoogleToken(credential, env.GOOGLE_CLIENT_ID, googleKeys) : null
-  if (!sub) return empty(401)
-  return signIn(req, env, async () => entrarComGoogle(env.DB, sub, await currentUser(req, env), Date.now()))
+  return sub ? accountLogin(req, env, sub) : empty(401)
 }
 
 /** Faz as vezes da conta Google, pelo mesmo caminho. */
 async function devLogin(req: Request, env: Env): Promise<Response> {
   if (env.DEV_LOGIN !== '1') return empty(404)
   const name = await readField(req, 'nome')
-  return name ? signIn(req, env, async () => entrarComGoogle(env.DB, `dev:${name}`, await currentUser(req, env), Date.now())) : empty(400)
+  return name ? accountLogin(req, env, `dev:${name}`) : empty(400)
 }
 
 async function changeNick(req: Request, env: Env): Promise<Response> {
@@ -150,13 +173,19 @@ export default {
         return googleLogin(req, env)
       case 'POST /auth/dev':
         return devLogin(req, env)
-      case 'POST /auth/sair':
-        return new Response(null, { status: 204, headers: { 'set-cookie': sessionCookie(req, '') } })
-      case 'GET /api/eu': {
+      case 'POST /auth/sair': {
         const user = await currentUser(req, env)
-        if (!user) return empty(401)
+        if (user) {
+          await cancelarSessoes(env.DB, user.id)
+          await closeGames(env, user.id)
+        }
+        return new Response(null, { status: 204, headers: { 'set-cookie': sessionCookie(req, '') } })
+      }
+      case 'GET /api/eu': {
+        const session = await currentSession(req, env)
+        if (!session) return empty(401)
         // Renova a sessão: quem volta de vez em quando não perde o cadastro deste aparelho.
-        return signIn(req, env, async () => user)
+        return signIn(req, env, async () => session.user, session.inicio)
       }
       case 'GET /api/conta': {
         const user = await currentUser(req, env)
@@ -165,7 +194,8 @@ export default {
       case 'DELETE /api/conta': {
         const user = await currentUser(req, env)
         if (!user) return empty(401)
-        await apagarUsuario(env.DB, user.id)
+        await apagarUsuario(env.DB, user.id, Date.now())
+        await closeGames(env, user.id)
         return new Response(null, { status: 204, headers: { 'set-cookie': sessionCookie(req, '') } })
       }
       case 'PUT /api/apelido':
