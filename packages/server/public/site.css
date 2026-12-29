@@ -1,0 +1,77 @@
+/* Páginas do site em volta do jogo. */
+html { background: #8a5f35; }
+main {
+  max-width: 1240px; min-height: 100dvh; margin: 0 auto; padding: 18px 20px 28px; display: grid; align-content: start; gap: 56px;
+  background: var(--papel) repeating-linear-gradient(transparent 0 31px, var(--pauta) 31px 32px); box-shadow: 0 0 24px #0004;
+}
+:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 3px; }
+h1 { font-size: 2.2rem; }
+h2 { margin-bottom: 14px; }
+header, footer nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+header { justify-content: space-between; }
+header nav { display: flex; gap: 20px; }
+header a, footer a { padding-block: 8px; }
+.marca { font: 1.5rem/1 var(--titulo); text-decoration: none; }
+.principal {
+  display: inline-grid; place-items: center; min-height: 60px; padding: 0 32px; background: var(--tinta); color: #fff;
+  font: 1.4rem/1 var(--titulo); border-radius: 12px 18px 11px 19px; text-decoration: none; transition: transform 0.1s;
+}
+.principal:active { transform: translateY(2px); }
+
+.abre { display: grid; gap: 36px; align-items: center; }
+.abre p { margin: 14px 0 22px; font-size: 1.1rem; }
+.letras { display: flex; gap: 12px; margin-bottom: 18px; }
+.letra {
+  display: grid; place-items: center; flex: 1 1 0; max-width: 112px; aspect-ratio: 1; background: #fff; box-shadow: 2px 4px 8px #1d2b6459;
+  font: clamp(2.2rem, 11vw, 3.2rem)/1 var(--titulo); transition: background 0.2s;
+}
+.letra:nth-child(odd) { rotate: -3deg; }
+.letra:nth-child(even) { rotate: 3deg; }
+.letra[data-estado='certa'] { background: var(--bilhete); }
+.letra[data-estado='errada'] { background: #ffb3aa; }
+.amostra label { display: block; margin-bottom: 6px; }
+.amostra input {
+  width: 100%; min-height: 56px; padding: 0 16px; font: inherit; color: inherit; background: #fff;
+  border: 2px dashed var(--tinta); border-radius: 8px;
+}
+.amostra input:focus { border-style: solid; outline: 0; box-shadow: 0 0 0 3px var(--bilhete); }
+.amostra [role='status'] { margin: 8px 0 0; min-height: 2.6em; font-size: 0.95rem; color: var(--clara); }
+
+.passos { display: grid; gap: 16px; counter-reset: passo; }
+.passos li { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; counter-increment: passo; }
+.passos li::before { content: counter(passo); grid-row: 1 / 3; font: 2.2rem/1 var(--titulo); color: var(--vermelho); }
+.passos small, .salas small { color: var(--clara); }
+.salas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.salas a { display: block; height: 100%; padding: 12px 14px; background: #fff; box-shadow: 1px 3px 6px #1d2b6433; text-decoration: none; }
+.salas a:hover { background: var(--bilhete); }
+.salas a:hover small { color: inherit; }
+.salas small { display: block; }
+.temas { display: grid; gap: 10px; }
+.temas span { padding: 0 6px; background: var(--bilhete); border-radius: 3px 6px 4px 7px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.frases { display: grid; gap: 18px; }
+.frases li { padding: 14px 18px; background: #fff; border-radius: 3px; box-shadow: 2px 4px 8px #1d2b6459; }
+.frases li:nth-child(odd) { rotate: -0.5deg; }
+.frases li:nth-child(even) { rotate: 0.5deg; }
+.frases b { display: block; font: 1.2rem/1.2 var(--titulo); letter-spacing: 0.25em; }
+.frases p { font-size: 1.1rem; }
+
+/* páginas de leitura */
+.texto { max-width: 68ch; display: grid; gap: 14px; }
+.texto h2 { margin: 18px 0 0; }
+.texto ul { padding-left: 1.2em; list-style: disc; display: grid; gap: 8px; }
+.texto .principal { justify-self: start; margin-top: 10px; }
+.rascunho { padding: 10px 14px; background: var(--bilhete); border-radius: 3px; }
+footer { align-self: end; padding-top: 14px; border-top: 2px solid var(--tinta); }
+
+@media (min-width: 900px) {
+  main { padding: 28px 72px 36px; gap: 84px; }
+  h1 { font-size: 3.4rem; }
+  h2 { font-size: 1.9rem; margin-bottom: 20px; }
+  .texto h2 { font-size: 1.6rem; }
+  .abre { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 70px; padding-block: 24px; }
+  .letras { gap: 18px; }
+  .letra { font-size: 3.4rem; }
+  .passos, .frases { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+  .salas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

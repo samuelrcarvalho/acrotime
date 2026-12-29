@@ -1,0 +1,131 @@
+import {
+  ACRONYM_LENGTHS, CHAT_HISTORY, GRACE_MS, MAX_CHAT, MAX_HUMANS, MAX_PHRASE, MIN_PLAYERS, TOTAL_ROUNDS, VOTE_MS, WRITE_MS,
+} from '@acrotime/game-core'
+import { html, type Html } from './html'
+
+/**
+ * Quem responde pelo site e por onde falar com ele. Enquanto faltar um dos dois, privacidade e termos
+ * aparecem marcados como rascunho e ficam fora dos buscadores.
+ */
+const RESPONSAVEL: string | null = null
+const CONTATO: string | null = null
+export const RASCUNHO = RESPONSAVEL === null || CONTATO === null
+
+const ATUALIZADO = '29 de dezembro de 2026'
+const responsavel = RESPONSAVEL ?? '[nome do responsável a definir]'
+const contato = CONTATO ?? '[e-mail de contato a definir]'
+const s = (ms: number) => ms / 1000
+const aviso = RASCUNHO ? html`<p class="rascunho">Rascunho: este texto ainda vai ser revisado.</p>` : null
+
+export interface Leitura {
+  titulo: string
+  descricao: string
+  /** Texto que ainda depende de revisão. */
+  rascunho?: boolean
+  corpo: Html
+}
+
+export const LEITURAS: Record<string, Leitura> = {
+  '/como-jogar': {
+    titulo: 'Como jogar AcroTime',
+    descricao: 'Regras do AcroTime: como a sigla vira frase, quais palavras não contam, como funciona a votação e quantos pontos vale cada coisa.',
+    corpo: html`
+<p>Em cada rodada sai uma sigla e um tema. Você escreve uma frase em que cada palavra começa com uma letra da sigla, na ordem. Depois todo mundo vota na melhor.</p>
+<h2>A frase</h2>
+<ul>
+<li>Com a sigla PCMG, vale “Perdi a Chave no Miolo do Gato”.</li>
+<li>Palavrinhas como “de”, “o”, “para”, “com” e “que” não contam: use para dar sentido, sem exagerar.</li>
+<li>Acento não atrapalha: “Água” serve para a letra A e “Ônibus”, para a letra O.</li>
+<li>O limite é de ${MAX_PHRASE} caracteres. Dá para reenviar enquanto houver tempo.</li>
+<li>O tema é um empurrão. O jogo não confere se você seguiu; quem julga é quem vota.</li>
+</ul>
+<h2>A partida</h2>
+<ul>
+<li>São ${TOTAL_ROUNDS} rodadas. A sigla começa com ${ACRONYM_LENGTHS[0]} letras e chega a ${ACRONYM_LENGTHS.at(-1)!}.</li>
+<li>Você tem de ${s(WRITE_MS[0])} a ${s(WRITE_MS.at(-1)!)} segundos para escrever e ${s(VOTE_MS)} para votar. Se todos terminam antes, a rodada anda.</li>
+<li>Na votação ninguém sabe de quem é cada frase, e não dá para votar na sua.</li>
+<li>Quem entra no meio já pode votar e escreve a partir da rodada seguinte.</li>
+</ul>
+<h2>Os pontos</h2>
+<ul>
+<li>10 pontos por voto recebido.</li>
+<li>Mais 20 para a frase mais votada.</li>
+<li>Mais 5 para a mais rápida entre as que receberam voto.</li>
+<li>Quem escreve e não vota fica sem os pontos da rodada.</li>
+</ul>
+<h2>As salas e os robôs</h2>
+<p>Cabem até ${MAX_HUMANS} pessoas por sala. Quando há menos de ${MIN_PLAYERS} jogadores, robôs completam, sempre marcados como robôs. Eles escrevem, votam e pontuam, mas nunca são campeões. Se a sua conexão cair, o lugar fica guardado por ${s(GRACE_MS)} segundos.</p>
+<a class="principal" href="/jogar">Jogar agora</a>`,
+  },
+  '/regras-do-chat': {
+    titulo: 'Regras do chat',
+    descricao: 'O que pode e o que não pode na conversa e nas frases do AcroTime, e como silenciar alguém.',
+    corpo: html`
+<p>A graça é jogar com desconhecidos sem ninguém estragar a sala. Isto vale para as mensagens, para as frases e para o seu nome.</p>
+<h2>Não pode</h2>
+<ul>
+<li>Ofender, ameaçar ou perseguir alguém.</li>
+<li>Preconceito de qualquer tipo.</li>
+<li>Conteúdo sexual, ainda mais envolvendo menores de idade.</li>
+<li>Pedir ou passar telefone, endereço, escola, senha ou qualquer dado pessoal, seu ou dos outros.</li>
+<li>Propaganda, golpe ou a mesma mensagem muitas vezes.</li>
+<li>Acusar ou expor pessoas reais.</li>
+</ul>
+<h2>Como a conversa funciona</h2>
+<ul>
+<li>Cada mensagem tem até ${MAX_CHAT} caracteres e passa por um filtro de palavras. O filtro é simples e não pega tudo.</li>
+<li>A conversa para durante a votação, para ninguém pedir voto.</li>
+<li>Quem entra vê as últimas ${CHAT_HISTORY} mensagens. Elas somem quando a sala esvazia.</li>
+</ul>
+<h2>Alguém passou do limite?</h2>
+<p>Clique no nome da pessoa, na conversa, para silenciar. Só você deixa de ver as mensagens dela. O botão de denunciar ainda está sendo feito.</p>`,
+  },
+  '/privacidade': {
+    titulo: 'Privacidade',
+    descricao: 'Quais dados o AcroTime guarda, por quanto tempo, com quem divide e como pedir para apagar.',
+    rascunho: RASCUNHO,
+    corpo: html`${aviso}
+<p>Atualizado em ${ATUALIZADO}. Responsável pelos dados: ${responsavel}. Contato: ${contato}.</p>
+<h2>O que guardamos</h2>
+<ul>
+<li><strong>Seu nome no jogo</strong>, um código aleatório que identifica você e a data em que entrou. Não pedimos nome verdadeiro, e-mail nem telefone.</li>
+<li><strong>Um cookie de sessão</strong>, que dura 30 dias e serve para o jogo reconhecer você. Trocar de nome apaga esse cookie.</li>
+<li><strong>A última sala escolhida</strong>, só no seu aparelho.</li>
+<li><strong>Frases, votos e mensagens</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia.</li>
+</ul>
+<p>Os outros jogadores da sala veem o seu nome, as suas frases e as suas mensagens. Não escreva ali nada que queira manter em segredo.</p>
+<h2>Seu endereço de internet</h2>
+<p>Usamos o endereço IP para limitar entradas em excesso. O jogo não o grava junto com o seu nome. A Cloudflare, que hospeda o site, recebe o endereço de quem acessa e mantém registros técnicos por um período próprio.</p>
+<h2>Outras empresas</h2>
+<ul>
+<li><strong>Cloudflare:</strong> hospeda o site, o jogo e os dados, que podem ficar em servidores fora do Brasil.</li>
+<li><strong>Google Fonts:</strong> fornece as letras do site e recebe o seu endereço IP quando a página carrega.</li>
+</ul>
+<p>Hoje não há propaganda nem rastreamento de visitas, e não vendemos dados. Se isso mudar, esta página muda antes.</p>
+<h2>Seus direitos</h2>
+<p>Você pode pedir para ver, corrigir ou apagar os seus dados pelo contato acima. O nome e o código ficam guardados até você pedir para apagar. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
+<h2>Crianças e adolescentes</h2>
+<p>O AcroTime não é feito para menores de 13 anos. De 13 a 17, jogue com a autorização de um responsável. Se você é responsável por alguém que usou o jogo sem permissão, fale com a gente para apagarmos os dados.</p>`,
+  },
+  '/termos': {
+    titulo: 'Termos de uso',
+    descricao: 'As condições para jogar AcroTime: quem pode jogar, o que é proibido e do que cada um é responsável.',
+    rascunho: RASCUNHO,
+    corpo: html`${aviso}
+<p>Atualizado em ${ATUALIZADO}. O AcroTime é mantido por ${responsavel}. Contato: ${contato}.</p>
+<h2>Quem pode jogar</h2>
+<p>Pessoas com 13 anos ou mais. De 13 a 17, com a autorização de um responsável.</p>
+<h2>O que você escreve</h2>
+<ul>
+<li>Você responde pelas suas frases, mensagens e pelo nome que escolher, e precisa seguir as <a href="/regras-do-chat">regras do chat</a>.</li>
+<li>O que você escreve continua sendo seu. Você permite que a gente mostre isso aos jogadores da sala, porque o jogo depende disso.</li>
+<li>Podemos remover conteúdo e impedir o acesso de quem desrespeitar as regras.</li>
+</ul>
+<h2>O que não vale</h2>
+<p>Usar programas para jogar no seu lugar, tentar derrubar o serviço ou acessar dados de outras pessoas.</p>
+<h2>O serviço</h2>
+<p>O jogo é gratuito e pode mudar, ficar fora do ar ou acabar. Partidas e pontos não são guardados e não valem dinheiro.</p>
+<h2>Seus dados</h2>
+<p>Veja a página de <a href="/privacidade">privacidade</a>. Estes termos seguem as leis do Brasil.</p>`,
+  },
+}

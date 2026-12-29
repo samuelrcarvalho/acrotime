@@ -112,3 +112,8 @@ describe('universos', () => {
     }
   })
 })
+
+test('nenhum tema ou universo usa marca ou personagem de terceiros', () => {
+  const all = ptBR.universes.flatMap((u) => [u.id, u.name, ...u.themes]).concat(ptBR.themes).join('\n')
+  expect(all).not.toMatch(/harry|potter|hogwarts|quadribol|voldemort|dumbledore|hagrid|snape|dobby|weasley|rony|murta|trouxa|grifin|ojesed|berrador|profeta di|beco diagonal|seletor|feijãozinho|homem-aranha|sentido aranha|tia may|tio ben|venom|octopus|duende verde|mary jane|copa do mundo|fifa/i)
+})

@@ -72,8 +72,9 @@ nome, visual ou conteúdo de jogos existentes.
 - Tema sorteado de uma lista do idioma (cerca de 50 no início, por exemplo "Desculpas
   para chegar atrasado"), sem repetir dentro da partida. O tema orienta quem escreve e
   quem vota; o jogo não confere se a frase segue o tema.
-- Universos [decidido]: assuntos com temas próprios (Harry Potter, Homem-Aranha, Copa do
-  Mundo, Mundo Cristão, Tecnologia, Corrupção e Odontologia). Na sala geral, metade dos
+- Universos [decidido]: assuntos com temas próprios (Escola de magia, Super-heróis,
+  Futebol, Mundo Cristão, Tecnologia, Corrupção e Odontologia), sem marcas nem personagens
+  de terceiros, porque o site vai ter propaganda. Na sala geral, metade dos
   sorteios sai deles. O nome do universo aparece junto do tema.
 - Salas temáticas [decidido]: cada universo também é uma sala, só com os temas dele. A
   pessoa escolhe na entrada (a geral vem marcada) e pode trocar durante o jogo; o lugar na
@@ -236,6 +237,20 @@ Tudo em TypeScript, num repositório só, com três pacotes:
 - Publicar é a última etapa do plano e só acontece com o pedido do dono do projeto e
   os pré-requisitos da seção 6: inclui criar o banco D1, configurar segredos e
   cadastrar as origens autorizadas no Google.
+
+### 5.2.2 O site em volta do jogo [decidido]
+
+- O jogo fica em `/jogar`. O Worker monta as outras páginas a partir do pacote do idioma:
+  `/`, `/salas/<id>`, `/como-jogar`, `/regras-do-chat`, `/privacidade`, `/termos` e
+  `/sitemap.xml`. Assim os temas mostrados são sempre os do jogo.
+- Jogar continua sem cadastro. A página inicial e as das salas têm uma amostra que confere
+  a frase no próprio aparelho.
+- Privacidade e termos ficam marcados como rascunho e fora dos buscadores enquanto não
+  houver nome do responsável e contato (`src/site/textos.ts`).
+- Os exemplos de frase são nossos e aparecem como exemplos. Frase de jogador só entra
+  escolhida à mão.
+- Em seguida, nesta ordem: conta com Google, denúncia e área administrativa; AdSense (nunca na
+  escrita, na votação ou no chat); amigos e salas privadas. Assinatura está fora por enquanto.
 
 ### 5.3 Conversa entre cliente e sala [proposta]
 

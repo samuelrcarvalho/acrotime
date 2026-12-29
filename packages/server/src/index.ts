@@ -1,5 +1,6 @@
 import { checkNick, getPack } from '@acrotime/game-core'
 import { createSession, googleKeys, isUsableSecret, readSession, sessionCookie, verifyGoogleToken } from './auth'
+import { sitePage } from './site'
 import { createGuest, findOrCreateUser, getUser, setNick, type User } from './users'
 
 /** Único idioma do MVP. */
@@ -121,7 +122,8 @@ async function enterRoom(req: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(req, env): Promise<Response> {
-    const route = `${req.method} ${new URL(req.url).pathname}`
+    const { pathname } = new URL(req.url)
+    const route = `${req.method} ${pathname}`
     if (req.method !== 'GET' && !sameOrigin(req)) return empty(403)
     switch (route) {
       case 'GET /api/config':
@@ -145,7 +147,7 @@ export default {
       case 'GET /ws':
         return enterRoom(req, env)
       default:
-        return empty(404)
+        return /^\/(api|auth|ws)(\/|$)/.test(pathname) ? empty(404) : sitePage(req)
     }
   },
 } satisfies ExportedHandler<Env>

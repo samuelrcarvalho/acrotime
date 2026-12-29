@@ -79,6 +79,12 @@ let sala = 'geral'
 try {
   sala = localStorage.getItem('sala') ?? sala
 } catch {}
+/** Vindo da página de uma sala, ela já chega escolhida. O endereço volta ao normal para recarregar não desfazer uma troca. */
+const pedida = new URLSearchParams(location.search).get('sala')
+if (pedida) {
+  escolher(pedida)
+  history.replaceState(null, '', location.pathname)
+}
 function escolher(id) {
   sala = id
   try {
@@ -103,6 +109,11 @@ function salas() {
   return quadro
 }
 
+const rodape = () =>
+  h('nav', { className: 'fraco rodape', 'aria-label': 'Sobre o jogo' },
+    ...[['/', 'Início'], ['/como-jogar', 'Como jogar'], ['/regras-do-chat', 'Regras do chat'], ['/privacidade', 'Privacidade'], ['/termos', 'Termos']]
+      .map(([href, texto]) => h('a', { href }, texto)))
+
 /** Primeira tela: basta um nome. A entrada com Google só aparece se estiver ligada no servidor. */
 async function showLogin() {
   const google = h('div')
@@ -117,7 +128,7 @@ async function showLogin() {
         if (res.status === 429) return 'Muita gente entrou por essa rede agora. Espere um minuto e tente de novo.'
         return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível entrar. Tente de novo.'
       }, salas()),
-      google, error),
+      google, error, rodape()),
   )
   const config = await (await api('GET', '/api/config')).json()
   if (config.googleClientId) {
@@ -447,7 +458,7 @@ function drawPlayers() {
         h('span', { className: 'nome' }, j.apelido),
         h('span', { className: 'info' },
           h('span', { className: 'quem' }, j.id === me ? 'você' : j.robo ? 'robô' : j.conectado ? '' : 'caiu'),
-          h('span', { className: 'pts' }, h('b', {}, String(j.pontos)), ' pts'))))),
+          h('span', { className: 'pts' }, h('b', {}, String(j.pontos)), h('span', { className: 'unidade' }, ' pts')))))),
     conversa.botao,
     h('div', { className: 'trocar' },
       h('button', { type: 'button', onclick: trocarSala }, 'Trocar de sala'),
