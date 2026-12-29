@@ -88,8 +88,10 @@ export const LEITURAS: Record<string, Leitura> = {
 <p>Atualizado em ${ATUALIZADO}. Responsável pelos dados: ${responsavel}. Contato: ${contato}.</p>
 <h2>O que guardamos</h2>
 <ul>
-<li><strong>Seu nome no jogo</strong>, um código aleatório que identifica você e a data em que entrou. Não pedimos nome verdadeiro, e-mail nem telefone.</li>
-<li><strong>Um cookie de sessão</strong>, que dura 30 dias e serve para o jogo reconhecer você. Trocar de nome apaga esse cookie.</li>
+<li><strong>Seu nome no jogo</strong>, um código aleatório que identifica você e a data em que entrou. Não pedimos nome verdadeiro nem telefone.</li>
+<li><strong>Seu e-mail, só se você quiser informar.</strong> Serve para a gente saber quem joga e poder falar com você sobre o jogo. Não mandamos propaganda nem mostramos o e-mail a outros jogadores, e não conferimos se ele é seu.</li>
+<li><strong>Sua conta Google, só se você entrar com ela.</strong> Guardamos o código que o Google dá à sua conta, para reconhecer você em outro aparelho. O Google também envia seu nome, e-mail e foto, que não guardamos.</li>
+<li><strong>Um cookie de sessão</strong>, que serve para o jogo reconhecer você. Ele dura 30 dias, contados da sua última visita. Sair apaga esse cookie.</li>
 <li><strong>A última sala escolhida</strong>, só no seu aparelho.</li>
 <li><strong>Frases, votos e mensagens</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia, a não ser que alguém denuncie.</li>
 <li><strong>Denúncias</strong>: o motivo, o código de quem denunciou, o nome e o código de quem foi denunciado e as últimas mensagens da sala, com o nome de quem escreveu. Só a nossa equipe vê, e apagamos tudo depois de 90 dias.</li>
@@ -101,11 +103,12 @@ export const LEITURAS: Record<string, Leitura> = {
 <h2>Outras empresas</h2>
 <ul>
 <li><strong>Cloudflare:</strong> hospeda o site, o jogo e os dados, que podem ficar em servidores fora do Brasil. Também usamos o Web Analytics da Cloudflare para contar visitas: ele registra dados como página aberta, site de origem, país e tipo de navegador.</li>
-<li><strong>Google Fonts:</strong> fornece as letras do site e recebe o seu endereço IP quando a página carrega.</li>
+<li><strong>Google:</strong> fornece as letras do site e o botão de entrar com a conta Google. Recebe o seu endereço IP quando essas partes carregam.</li>
 </ul>
 <p>Hoje não há propaganda, e não vendemos dados. Se isso mudar, esta página muda antes.</p>
 <h2>Seus direitos</h2>
-<p>Você pode pedir para ver, corrigir ou apagar os seus dados pelo contato acima. O nome e o código ficam guardados até você pedir para apagar. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
+<p>Em <strong>Minha conta</strong>, dentro do jogo, você vê os seus dados, troca o nome e apaga a conta na hora. Também dá para pedir pelo contato acima. Seu nome, seu código e o e-mail informado ficam guardados até você apagar.</p>
+<p>Apagar a conta não apaga as denúncias dos últimos 90 dias nem os bloqueios. Se uma conta Google foi denunciada ou bloqueada, guardamos também o código dela, sem o nome, só para o bloqueio continuar valendo. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
 <h2>Crianças e adolescentes</h2>
 <p>O AcroTime não é feito para menores de 13 anos. De 13 a 17, jogue com a autorização de um responsável. Se você é responsável por alguém que usou o jogo sem permissão, fale com a gente para apagarmos os dados.</p>`,
   },
@@ -117,6 +120,8 @@ export const LEITURAS: Record<string, Leitura> = {
 <p>Atualizado em ${ATUALIZADO}. O AcroTime é mantido por ${responsavel}. Contato: ${contato}.</p>
 <h2>Quem pode jogar</h2>
 <p>Pessoas com 13 anos ou mais. De 13 a 17, com a autorização de um responsável.</p>
+<h2>Sua conta</h2>
+<p>Não é preciso ter conta. Se quiser, informe um e-mail ou entre com o Google. Use só um e-mail que seja seu. Você pode apagar a conta quando quiser, em Minha conta, dentro do jogo.</p>
 <h2>O que você escreve</h2>
 <ul>
 <li>Você responde pelas suas frases, mensagens e pelo nome que escolher, e precisa seguir as <a href="/regras-do-chat">regras do chat</a>.</li>

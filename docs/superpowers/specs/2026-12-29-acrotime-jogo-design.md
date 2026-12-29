@@ -193,6 +193,16 @@ nome, visual ou conteúdo de jogos existentes.
   idioma, que também vale se o banco falhar. Mudança vale no jogo em até um minuto e nas páginas em até seis. Mínimo de 7 temas
   ligados por sala; `#` no começo da linha desliga um tema.
 
+### 4.5 Contas [decidido]
+
+- Ter conta é opcional. Entra-se com o nome, com nome e e-mail ou com Google.
+- O e-mail não é confirmado, então não abre conta existente e pode repetir. Vale só naquele aparelho. Fica na
+  tabela `cadastros`. Confirmar por código exige envio de e-mail, que é pago; fica para depois.
+- Google: guarda só o código (`sub`). Quem jogava sem conta mantém o nome ao ligar; se a conta já existia, vale
+  a que existia. O bloqueio vai junto.
+- "Minha conta": trocar nome, ligar o Google, sair e apagar. Conta Google bloqueada ou denunciada, ao ser apagada,
+  mantém só o vínculo com o código, até a limpeza diária poder removê-lo.
+
 ## 5. Como é construído
 
 ### 5.1 Caminhos considerados
@@ -263,7 +273,7 @@ Tudo em TypeScript, num repositório só, com três pacotes:
   houver nome do responsável e contato (`src/site/textos.ts`).
 - Os exemplos de frase são nossos e aparecem como exemplos. Frase de jogador só entra
   escolhida à mão.
-- Em seguida, nesta ordem: conta opcional com Google para jogadores; AdSense (nunca na
+- Em seguida, nesta ordem: AdSense (nunca na
   escrita, na votação ou no chat); amigos e salas privadas. Assinatura está fora por enquanto.
 
 ### 5.3 Conversa entre cliente e sala [proposta]

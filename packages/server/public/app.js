@@ -13,6 +13,7 @@ const MOTIVOS = {
   iniciais: 'As iniciais não formam a sigla. "De", "o", "que" e afins não contam.',
   tamanho: 'O nome precisa ter de 3 a 16 caracteres.',
   bloqueado: 'Esse nome não é aceito.',
+  email: 'Esse e-mail parece incompleto. Confira ou deixe em branco.',
 }
 const ERROS = {
   mensagem_invalida: 'O servidor não entendeu a mensagem.',
@@ -117,40 +118,51 @@ const rodape = () =>
     ...[['/', 'Início'], ['/como-jogar', 'Como jogar'], ['/regras-do-chat', 'Regras do chat'], ['/privacidade', 'Privacidade'], ['/termos', 'Termos']]
       .map(([href, texto]) => h('a', { href }, texto)))
 
-/** Primeira tela: basta um nome. A entrada com Google só aparece se estiver ligada no servidor. */
-async function showLogin() {
-  const google = h('div')
+/** Botão do Google, só se a entrada estiver ligada no servidor. Sem ele, o resto da tela funciona igual. */
+function comGoogle(texto) {
+  const botao = h('div')
   const error = h('p', { role: 'alert' })
+  const quadro = h('div', { className: 'google', hidden: true }, h('p', { className: 'fraco' }, texto), botao, error)
+  const preparar = async () => {
+    const { googleClientId } = await (await api('GET', '/api/config')).json()
+    if (!googleClientId) return
+    if (!window.google?.accounts) {
+      await new Promise((onload, onerror) =>
+        document.head.append(h('script', { src: 'https://accounts.google.com/gsi/client', async: true, onload, onerror })))
+    }
+    window.google.accounts.id.initialize({
+      client_id: googleClientId,
+      callback: async ({ credential }) => {
+        const res = await api('POST', '/auth/google', { credential }).catch(() => null)
+        if (res?.ok) return proceed(await res.json())
+        error.textContent = res?.status === 429 ? CHEIO : 'O Google não confirmou o login. Tente de novo.'
+      },
+    })
+    quadro.hidden = false
+    window.google.accounts.id.renderButton(botao, { locale: 'pt-BR' })
+  }
+  preparar().catch(() => {})
+  return quadro
+}
+
+const CHEIO = 'Muita gente entrou por essa rede agora. Espere um minuto e tente de novo.'
+
+/** Primeira tela: basta um nome. */
+function showLogin() {
+  const email = h('input', { type: 'email', 'aria-label': 'E-mail (opcional)', placeholder: 'E-mail (opcional)', maxLength: 254, autocomplete: 'email' })
   mostrar(
     h('div', { className: 'apresenta' }, logo(), h('p', { className: 'chamada' }, 'Sai uma sigla e um tema. Você inventa a frase, todo mundo vota, e a melhor leva a rodada.'),
     exemplo()),
     h('div', { className: 'entrar' },
       textForm('Seu nome', 'Jogar', async (apelido) => {
-        const res = await api('POST', '/auth/anonimo', { apelido })
+        const res = await api('POST', '/auth/anonimo', { apelido, email: email.value })
         if (res.ok) return play()
-        if (res.status === 429) return 'Muita gente entrou por essa rede agora. Espere um minuto e tente de novo.'
+        if (res.status === 429) return CHEIO
         return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível entrar. Tente de novo.'
-      }, salas()),
-      google, error, rodape()),
+      }, h('div', { className: 'cadastro' }, email, salas())),
+      comGoogle('Para usar o mesmo nome em outro aparelho:'), rodape()),
   )
-  const config = await (await api('GET', '/api/config')).json()
-  if (config.googleClientId) {
-    const script = h('script', { src: 'https://accounts.google.com/gsi/client', async: true })
-    script.onload = () => {
-      window.google.accounts.id.initialize({
-        client_id: config.googleClientId,
-        callback: async ({ credential }) => {
-          const res = await api('POST', '/auth/google', { credential })
-          if (res.ok) proceed(await res.json())
-          else error.textContent = 'O Google não confirmou o login. Tente de novo.'
-        },
-      })
-      window.google.accounts.id.renderButton(google, { locale: 'pt-BR' })
-    }
-    document.head.append(script)
-  }
 }
-
 function showNick() {
   mostrar(
     logo(),
@@ -224,13 +236,42 @@ function showStopped(text) {
   mostrar(logo(), h('p', {}, text), h('button', { className: 'principal', onclick: play }, 'Voltar ao jogo'))
 }
 
-/** Sai de vez: o próximo nome é outro jogador. */
-async function trocarNome() {
-  if (!confirm('Trocar de nome tira você desta partida e zera seus pontos. Quer trocar?')) return
-  const res = await api('POST', '/auth/sair').catch(() => null)
-  if (!res?.ok) return avisar('Não foi possível trocar o nome. Tente de novo.', true)
+const CONTAS = {
+  nome: () => 'Você joga só com o nome, neste aparelho.',
+  email: ({ email }) => `Cadastro com ${email}, neste aparelho.`,
+  google: () => 'Conta Google ligada: seu nome vale em qualquer aparelho.',
+}
+
+/** O lugar na partida fica guardado por um minuto, como na troca de sala. */
+async function minhaConta() {
+  const res = await api('GET', '/api/conta').catch(() => null)
+  if (!res?.ok) return avisar('Não foi possível abrir sua conta. Tente de novo.', true)
+  const conta = await res.json()
   largar()
-  showLogin()
+  const error = h('p', { role: 'alert' })
+  const encerrar = async (method, path, pergunta) => {
+    if (!confirm(pergunta)) return
+    const fim = await api(method, path).catch(() => null)
+    if (fim?.ok) return showLogin()
+    error.textContent = 'Não deu certo. Tente de novo.'
+  }
+  const nome = textForm('Seu nome', 'Salvar e voltar ao jogo', async (apelido) => {
+    const salvo = await api('PUT', '/api/apelido', { apelido }).catch(() => null)
+    if (salvo?.ok) return play()
+    return salvo?.status === 400 ? MOTIVOS[(await salvo.json()).motivo] : 'Não foi possível salvar. Tente de novo.'
+  })
+  nome.querySelector('input').value = conta.apelido ?? ''
+  mostrar(
+    logo(),
+    h('h2', {}, 'Minha conta'),
+    h('p', {}, CONTAS[conta.tipo](conta)),
+    nome,
+    ...(conta.tipo === 'google' ? [] : [comGoogle('Ligue uma conta Google para usar seu nome em outro aparelho:')]),
+    h('div', { className: 'conta' },
+      h('button', { type: 'button', onclick: () => encerrar('POST', '/auth/sair', conta.tipo === 'google' ? 'Sair da conta neste aparelho?' : 'Sem conta Google, não dá para voltar a este nome depois. Sair mesmo assim?') }, 'Sair'),
+      h('button', { type: 'button', onclick: () => encerrar('DELETE', '/api/conta', 'Apagar sua conta? Seu nome e seu e-mail são apagados, e não dá para desfazer.') }, 'Apagar minha conta')),
+    error,
+  )
 }
 
 function largar() {
@@ -471,7 +512,7 @@ function drawPlayers() {
     conversa.botao,
     h('div', { className: 'trocar' },
       h('button', { type: 'button', onclick: trocarSala }, 'Trocar de sala'),
-      h('button', { type: 'button', onclick: trocarNome }, 'Trocar nome')),
+      h('button', { type: 'button', onclick: minhaConta }, 'Minha conta')),
   )
   // Sala cheia no celular: a fila rola para o lado, então começa mostrando você.
   const fila = placar.querySelector('ol')

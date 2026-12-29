@@ -4,7 +4,9 @@ import { adminApi } from './admin'
 import { GERAL, lerCatalogo } from './catalogo'
 import { apagarDenunciasAntigas, estaBloqueado } from './moderacao'
 import { sitePage } from './site'
-import { createGuest, findOrCreateUser, getUser, setNick, type User } from './users'
+import {
+  apagarContasVazias, apagarUsuario, createGuest, entrarComGoogle, getUser, lerConta, lerEmail, setNick, type User,
+} from './users'
 
 /** Único idioma do MVP. */
 const LANG = 'pt-BR'
@@ -18,15 +20,15 @@ function sameOrigin(req: Request): boolean {
   return origin === null || origin === new URL(req.url).origin
 }
 
+/** O corpo, vazio se não for um JSON. */
+async function readBody(req: Request): Promise<Record<string, unknown>> {
+  return (await req.json<Record<string, unknown> | null>().catch(() => null)) ?? {}
+}
+
 /** O campo de texto pedido, ou null se o corpo não for um JSON com ele. */
 async function readField(req: Request, field: string): Promise<string | null> {
-  try {
-    const body = await req.json<Record<string, unknown> | null>()
-    const value = body?.[field]
-    return typeof value === 'string' ? value : null
-  } catch {
-    return null
-  }
+  const value = (await readBody(req))[field]
+  return typeof value === 'string' ? value : null
 }
 
 /** Rede de quem chama. Em IPv6 é o /64, porque uma casa troca de endereço à vontade dentro dele. */
@@ -53,30 +55,39 @@ async function signIn(req: Request, env: Env, load: () => Promise<User>): Promis
     return empty(500)
   }
   const user = await load()
-  const token = await createSession(user.id, env.SESSION_SECRET)
-  return Response.json({ id: user.id, apelido: user.nick }, { headers: { 'set-cookie': sessionCookie(req, token) } })
+  const [token, bloqueado] = await Promise.all([createSession(user.id, env.SESSION_SECRET), estaBloqueado(env.DB, user.id)])
+  return Response.json(
+    { id: user.id, apelido: user.nick, ...(bloqueado && { bloqueado }) },
+    { headers: { 'set-cookie': sessionCookie(req, token) } })
 }
 
 async function guestLogin(req: Request, env: Env): Promise<Response> {
-  const raw = await readField(req, 'apelido')
-  if (raw === null) return empty(400)
-  const check = checkNick(raw, pack)
+  const { apelido, email: informado = '' } = await readBody(req)
+  if (typeof apelido !== 'string') return empty(400)
+  const check = checkNick(apelido, pack)
   if (!check.ok) return Response.json({ motivo: check.reason }, { status: 400 })
+  // O e-mail é opcional. Repetido, cria outra pessoa: sem confirmação, ele não prova quem é.
+  const semEmail = typeof informado === 'string' && informado.trim() === ''
+  const email = typeof informado === 'string' ? lerEmail(informado) : null
+  if (!semEmail && !email) return Response.json({ motivo: 'email' }, { status: 400 })
   if (await overLimit(req, env.LIMITE_ENTRADAS)) return empty(429)
-  return signIn(req, env, () => createGuest(env.DB, check.nick, Date.now()))
+  return signIn(req, env, () => createGuest(env.DB, check.nick, email, Date.now()))
 }
 
 async function googleLogin(req: Request, env: Env): Promise<Response> {
   const credential = await readField(req, 'credential')
   if (credential === null) return empty(400)
+  if (await overLimit(req, env.LIMITE_ENTRADAS)) return empty(429)
   const sub = env.GOOGLE_CLIENT_ID ? await verifyGoogleToken(credential, env.GOOGLE_CLIENT_ID, googleKeys) : null
-  return sub ? signIn(req, env, () => findOrCreateUser(env.DB, sub, Date.now())) : empty(401)
+  if (!sub) return empty(401)
+  return signIn(req, env, async () => entrarComGoogle(env.DB, sub, await currentUser(req, env), Date.now()))
 }
 
+/** Faz as vezes da conta Google, pelo mesmo caminho. */
 async function devLogin(req: Request, env: Env): Promise<Response> {
   if (env.DEV_LOGIN !== '1') return empty(404)
   const name = await readField(req, 'nome')
-  return name ? signIn(req, env, () => findOrCreateUser(env.DB, `dev:${name}`, Date.now())) : empty(400)
+  return name ? signIn(req, env, async () => entrarComGoogle(env.DB, `dev:${name}`, await currentUser(req, env), Date.now())) : empty(400)
 }
 
 async function changeNick(req: Request, env: Env): Promise<Response> {
@@ -144,8 +155,18 @@ export default {
       case 'GET /api/eu': {
         const user = await currentUser(req, env)
         if (!user) return empty(401)
-        const bloqueado = await estaBloqueado(env.DB, user.id)
-        return Response.json({ id: user.id, apelido: user.nick, ...(bloqueado && { bloqueado }) })
+        // Renova a sessão: quem volta de vez em quando não perde o cadastro deste aparelho.
+        return signIn(req, env, async () => user)
+      }
+      case 'GET /api/conta': {
+        const user = await currentUser(req, env)
+        return user ? Response.json(await lerConta(env.DB, user)) : empty(401)
+      }
+      case 'DELETE /api/conta': {
+        const user = await currentUser(req, env)
+        if (!user) return empty(401)
+        await apagarUsuario(env.DB, user.id)
+        return new Response(null, { status: 204, headers: { 'set-cookie': sessionCookie(req, '') } })
       }
       case 'PUT /api/apelido':
         return changeNick(req, env)
@@ -159,6 +180,7 @@ export default {
   /** Uma vez por dia. */
   async scheduled(_event, env) {
     await apagarDenunciasAntigas(env.DB, Date.now())
+    await apagarContasVazias(env.DB, Date.now())
   },
 } satisfies ExportedHandler<Env>
 

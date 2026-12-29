@@ -192,7 +192,13 @@ legend { padding: 0 0 6px; }
 /* nome do universo, como marca-texto na frente do tema */
 .universo { padding: 0 6px; background: var(--bilhete); border-radius: 3px 6px 4px 7px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
-/* trocar de sala ou de nome: no celular só quando ninguém está escrevendo ou votando, para não tomar altura */
+.google[hidden] { display: none; }
+.google { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.cadastro { display: grid; gap: 10px; }
+.conta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.conta button { width: auto; min-height: 44px; padding: 0 12px; border: 0; background: none; text-decoration: underline; }
+
+/* trocar de sala ou abrir a conta: no celular só quando ninguém está escrevendo ou votando, para não tomar altura */
 .trocar { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
 .trocar button { width: auto; min-height: 32px; padding: 0 12px; border: 0; background: none; font-size: 0.9rem; text-decoration: underline; }
 main:not([data-fase='sorteio'], [data-fase='podio']) .trocar { display: none; }
