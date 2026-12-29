@@ -59,7 +59,8 @@ nome, visual ou conteúdo de jogos existentes.
 | Resultado | 7 s | Revela autores, votos e pontos da rodada, e o placar da partida. |
 
 - Encerramento antecipado: se todos os humanos conectados já enviaram (ou já votaram),
-  a fase termina 3 s depois. Com isso a partida dura no máximo cerca de 10 minutos e
+  a fase termina 3 s depois. Se quem tinha caído volta antes desse fim e ainda não agiu,
+  vale de novo o prazo normal da fase. Com isso a partida dura no máximo cerca de 10 minutos e
   costuma durar menos.
 - O servidor é a única autoridade sobre tempo e estado; o cliente só exibe.
 
@@ -117,7 +118,8 @@ nome, visual ou conteúdo de jogos existentes.
   normalmente nesse intervalo.
 - Caiu o último humano: a partida pausa. A sala guarda quanto tempo faltava na fase,
   cancela o avanço de fase e fica dormindo, sem robôs jogando. Se algum humano
-  entrar em até 60 s, seja da partida ou novo, a fase retoma do ponto em que parou. Passados 60 s, a
+  entrar em até 60 s, seja da partida ou novo, a fase retoma do ponto em que parou. Se for
+  alguém novo e a fase for a escrita, já escreve nessa rodada, no tempo que restar. Passados 60 s, a
   partida é descartada.
 - Mesma conta em duas abas ou aparelhos: a conexão nova substitui a antiga.
 - Parado: humano que não envia nem vota por 2 rodadas seguidas é removido da sala.
