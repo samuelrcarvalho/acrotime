@@ -1,0 +1,11 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "acrotime",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    // "local" vale só para desenvolvimento; a publicação troca pelo id real.
+    { "binding": "DB", "database_name": "acrotime", "database_id": "local", "migrations_dir": "migrations" }
+  ]
+}
