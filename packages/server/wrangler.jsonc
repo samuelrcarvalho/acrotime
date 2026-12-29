@@ -8,13 +8,16 @@
   "routes": [{ "pattern": "acrotime.tomzin.com.br", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
-  // Entrada com Google desligada por enquanto. Para religar, basta esta linha (o ID é público):
-  // "vars": { "GOOGLE_CLIENT_ID": "289120502846-t4dqrvfp09a88ehuteie8ah4sj1hf2hn.apps.googleusercontent.com" },
+  // Entrada dos jogadores com Google desligada por enquanto. Para religar, basta pôr GOOGLE_CLIENT_ID em "vars", com o mesmo ID.
   // Por rede e por minuto: folgado para amigos no mesmo Wi-Fi, curto para quem quer gastar a cota.
   "ratelimits": [
     { "name": "LIMITE_ENTRADAS", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
     { "name": "LIMITE_CONEXOES", "namespace_id": "4102", "simple": { "limit": 30, "period": 60 } }
   ],
+  // Apaga denúncias com mais de 90 dias.
+  "triggers": { "crons": ["17 6 * * *"] },
+  // Entrada da área administrativa. Quem pode entrar está no segredo ADMIN_EMAILS.
+  "vars": { "ADMIN_GOOGLE_CLIENT_ID": "289120502846-t4dqrvfp09a88ehuteie8ah4sj1hf2hn.apps.googleusercontent.com" },
   "observability": { "enabled": true },
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "durable_objects": {

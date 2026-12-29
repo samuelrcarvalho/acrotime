@@ -78,7 +78,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <li>Quem entra vê as últimas ${CHAT_HISTORY} mensagens. Elas somem quando a sala esvazia.</li>
 </ul>
 <h2>Alguém passou do limite?</h2>
-<p>Clique no nome da pessoa, na conversa, para silenciar. Só você deixa de ver as mensagens dela. O botão de denunciar ainda está sendo feito.</p>`,
+<p>Toque no nome da pessoa, na conversa. <strong>Silenciar</strong> esconde as mensagens dela só para você. <strong>Denunciar</strong> envia as últimas mensagens da sala para a nossa equipe, que pode bloquear a pessoa. Ela não fica sabendo quem denunciou.</p>`,
   },
   '/privacidade': {
     titulo: 'Privacidade',
@@ -91,7 +91,9 @@ export const LEITURAS: Record<string, Leitura> = {
 <li><strong>Seu nome no jogo</strong>, um código aleatório que identifica você e a data em que entrou. Não pedimos nome verdadeiro, e-mail nem telefone.</li>
 <li><strong>Um cookie de sessão</strong>, que dura 30 dias e serve para o jogo reconhecer você. Trocar de nome apaga esse cookie.</li>
 <li><strong>A última sala escolhida</strong>, só no seu aparelho.</li>
-<li><strong>Frases, votos e mensagens</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia.</li>
+<li><strong>Frases, votos e mensagens</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia, a não ser que alguém denuncie.</li>
+<li><strong>Denúncias</strong>: o motivo, o código de quem denunciou, o nome e o código de quem foi denunciado e as últimas mensagens da sala, com o nome de quem escreveu. Só a nossa equipe vê, e apagamos tudo depois de 90 dias.</li>
+<li><strong>Bloqueios</strong>: o nome e o código de quem foi impedido de jogar, enquanto o bloqueio valer.</li>
 </ul>
 <p>Os outros jogadores da sala veem o seu nome, as suas frases e as suas mensagens. Não escreva ali nada que queira manter em segredo.</p>
 <h2>Seu endereço de internet</h2>

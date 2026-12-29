@@ -79,7 +79,7 @@ nome, visual ou conteúdo de jogos existentes.
 - Salas temáticas [decidido]: cada universo também é uma sala, só com os temas dele. A
   pessoa escolhe na entrada (a geral vem marcada) e pode trocar durante o jogo; o lugar na
   sala antiga fica guardado por 1 minuto. As salas não se misturam.
-- Futuro [decidido]: uma área administrativa onde o administrador cadastra temas à mão.
+- Salas e temas também mudam na área administrativa (§4.4). O que vem no código é o ponto de partida.
   Hoje eles ficam no pacote do idioma; as regras só conhecem a lista que recebem e cada
   universo tem um id fixo, para a origem poder virar o banco de dados.
 
@@ -177,7 +177,20 @@ nome, visual ou conteúdo de jogos existentes.
 - Quem entra vê as últimas 30 mensagens. Elas ficam só na sala e somem quando ela
   esvazia. São gravadas junto com a próxima mudança da partida, para não gastar a cota.
 - Cada um pode silenciar alguém, só no próprio aparelho. Robôs não conversam.
-- Denúncia fica para a área administrativa.
+- O nome da pessoa na conversa abre Silenciar e Denunciar (§4.4).
+
+### 4.4 Denúncia e administração [decidido]
+
+- Denúncia: cinco motivos fixos. A sala junta as últimas mensagens que ela mesma guarda, então quem
+  denuncia não escolhe nem altera a prova. Uma denúncia aberta por par de pessoas. Some após 90 dias
+  (tarefa diária). A tela não mostra quem denunciou.
+- Bloqueio: vale para a pessoa, não para a rede. Fecha a conexão (código 4003) e recusa a volta.
+  Sem conta, quem apaga os dados do navegador consegue entrar com outro acesso.
+- `/admin`: entrada com Google só para os e-mails do segredo `ADMIN_EMAILS`, conferidos a cada pedido.
+  Cookie próprio, 12 horas, restrito a `/api/admin`. O repositório é público: e-mails nunca no código.
+- Salas e temas: criar, editar e desligar. Só o que mudou fica no banco; o resto vem do pacote do
+  idioma, que também vale se o banco falhar. Mudança vale no jogo em até um minuto e nas páginas em até seis. Mínimo de 7 temas
+  ligados por sala; `#` no começo da linha desliga um tema.
 
 ## 5. Como é construído
 
@@ -249,20 +262,21 @@ Tudo em TypeScript, num repositório só, com três pacotes:
   houver nome do responsável e contato (`src/site/textos.ts`).
 - Os exemplos de frase são nossos e aparecem como exemplos. Frase de jogador só entra
   escolhida à mão.
-- Em seguida, nesta ordem: conta com Google, denúncia e área administrativa; AdSense (nunca na
+- Em seguida, nesta ordem: conta opcional com Google para jogadores; AdSense (nunca na
   escrita, na votação ou no chat); amigos e salas privadas. Assinatura está fora por enquanto.
 
 ### 5.3 Conversa entre cliente e sala [proposta]
 
 Mensagens JSON pelo WebSocket. Esse conjunto é o contrato que os apps futuros seguem.
 
-- Cliente → sala: `enviar_frase`, `votar`, `conversar`.
+- Cliente → sala: `enviar_frase`, `votar`, `conversar`, `denunciar` (pessoa e motivo).
 - Sala → cliente: `estado` (foto completa ao entrar ou reconectar), `fase` (nova fase,
   com horário de término), `frase_aceita` / `frase_recusada` (com motivo), `progresso`
   (quantos já enviaram ou votaram), `votacao` (frases sem autor), `resultado`
   (autores, marca de robô, votos, pontos, placar), `podio`, `jogadores` (entradas e
   saídas, com marca de robô), `retomada`, `voto_aceito`, `conversa` (mensagem nova ou, com `anteriores`, as
-  últimas de antes da entrada), `conversa_recusada` (com motivo), `erro`.
+  últimas de antes da entrada), `conversa_recusada` (com motivo),
+  `denuncia_recebida`, `erro`.
 - A sala nunca envia a frase de um jogador a outro antes da votação, nem o autor antes
   do resultado.
 

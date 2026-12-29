@@ -8,6 +8,10 @@ export type ClientMsg =
   | { tipo: 'enviar_frase'; texto: string }
   | { tipo: 'votar'; fraseId: string }
   | { tipo: 'conversar'; texto: string }
+  | { tipo: 'denunciar'; jogadorId: string; motivo: MotivoDenuncia }
+
+export const MOTIVOS_DENUNCIA = ['ofensa', 'sexual', 'dados', 'spam', 'outro'] as const
+export type MotivoDenuncia = (typeof MOTIVOS_DENUNCIA)[number]
 
 export interface JogadorPublico {
   id: string
@@ -63,7 +67,7 @@ export interface PublicState {
   campeoes: string[]
 }
 
-export type ErrorCode = 'mensagem_invalida' | 'fora_de_fase' | 'nao_pode_escrever' | 'voto_invalido' | 'muitas_mensagens'
+export type ErrorCode = 'mensagem_invalida' | 'fora_de_fase' | 'nao_pode_escrever' | 'voto_invalido' | 'muitas_mensagens' | 'denuncia_invalida' | 'denuncia_falhou'
 
 export type ServerMsg =
   | { tipo: 'estado'; agora: number; voceId: string; estado: PublicState }
@@ -81,6 +85,7 @@ export type ServerMsg =
   /** Uma mensagem nova ou, logo depois de 'estado', as últimas de antes da entrada (anteriores). */
   | { tipo: 'conversa'; mensagens: MensagemConversa[]; anteriores?: true }
   | { tipo: 'conversa_recusada'; motivo: ChatError | 'pausa' | 'muitas' }
+  | { tipo: 'denuncia_recebida'; jogadorId: string }
   | { tipo: 'erro'; codigo: ErrorCode }
 
 /** null para qualquer coisa que não seja uma mensagem conhecida e bem formada. */
@@ -93,9 +98,13 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
     return null
   }
   if (typeof data !== 'object' || data === null) return null
-  const { tipo, texto, fraseId } = data as Record<string, unknown>
+  const { tipo, texto, fraseId, jogadorId, motivo } = data as Record<string, unknown>
   if (tipo === 'enviar_frase' && typeof texto === 'string') return { tipo, texto }
   if (tipo === 'conversar' && typeof texto === 'string') return { tipo, texto }
+  if (tipo === 'denunciar' && typeof jogadorId === 'string') {
+    const conhecido = MOTIVOS_DENUNCIA.find((m) => m === motivo)
+    return conhecido ? { tipo, jogadorId, motivo: conhecido } : null
+  }
   if (tipo === 'votar' && typeof fraseId === 'string') return { tipo, fraseId }
   return null
 }

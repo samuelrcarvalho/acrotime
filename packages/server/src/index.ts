@@ -1,5 +1,8 @@
 import { checkNick, getPack } from '@acrotime/game-core'
 import { createSession, googleKeys, isUsableSecret, readSession, sessionCookie, verifyGoogleToken } from './auth'
+import { adminApi } from './admin'
+import { GERAL, lerCatalogo } from './catalogo'
+import { apagarDenunciasAntigas, estaBloqueado } from './moderacao'
 import { sitePage } from './site'
 import { createGuest, findOrCreateUser, getUser, setNick, type User } from './users'
 
@@ -91,11 +94,9 @@ const lobbyOf = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName(LANG))
 
 /** A geral vem primeiro; as temáticas, na ordem do idioma. */
 async function listRooms(env: Env): Promise<Response> {
-  const counts = await lobbyOf(env).counts()
-  return Response.json([
-    { id: 'geral', nome: 'Sala geral', jogando: counts[''] ?? 0 },
-    ...pack.universes.map((u) => ({ id: u.id, nome: u.name, jogando: counts[u.id] ?? 0 })),
-  ])
+  const [counts, salas] = await Promise.all([lobbyOf(env).counts(), lerCatalogo(env.DB)])
+  return Response.json(
+    salas.filter((s) => s.ativa).map((s) => ({ id: s.id, nome: s.nome, jogando: counts[s.id === GERAL ? '' : s.id] ?? 0 })))
 }
 
 /** Leva a pessoa a uma sala. Se a sala indicada encheu, a Recepção já foi corrigida e indica outra. */
@@ -105,10 +106,11 @@ async function enterRoom(req: Request, env: Env): Promise<Response> {
   if (await overLimit(req, env.LIMITE_CONEXOES)) return empty(429)
   const user = await currentUser(req, env)
   if (!user) return empty(401)
-  if (user.nick === null) return empty(403)
-  // Sala desconhecida (um universo retirado, por exemplo) leva à geral.
+  if (user.nick === null || (await estaBloqueado(env.DB, user.id))) return empty(403)
+  // Sala desconhecida ou desligada leva à geral.
   const wanted = new URL(req.url).searchParams.get('sala')
-  const universeId = pack.universes.find((u) => u.id === wanted)?.id ?? null
+  const salas = await lerCatalogo(env.DB)
+  const universeId = salas.find((s) => s.ativa && s.id !== GERAL && s.id === wanted)?.id ?? null
   const lobby = lobbyOf(env)
   for (let attempt = 0; attempt < 3; attempt++) {
     const name = await lobby.assign(user.id, universeId)
@@ -125,6 +127,7 @@ export default {
     const { pathname } = new URL(req.url)
     const route = `${req.method} ${pathname}`
     if (req.method !== 'GET' && !sameOrigin(req)) return empty(403)
+    if (pathname.startsWith('/api/admin/')) return adminApi(req, env, () => overLimit(req, env.LIMITE_ENTRADAS))
     switch (route) {
       case 'GET /api/config':
         return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID ?? null })
@@ -140,15 +143,22 @@ export default {
         return new Response(null, { status: 204, headers: { 'set-cookie': sessionCookie(req, '') } })
       case 'GET /api/eu': {
         const user = await currentUser(req, env)
-        return user ? Response.json({ id: user.id, apelido: user.nick }) : empty(401)
+        if (!user) return empty(401)
+        const bloqueado = await estaBloqueado(env.DB, user.id)
+        return Response.json({ id: user.id, apelido: user.nick, ...(bloqueado && { bloqueado }) })
       }
       case 'PUT /api/apelido':
         return changeNick(req, env)
       case 'GET /ws':
         return enterRoom(req, env)
       default:
-        return /^\/(api|auth|ws)(\/|$)/.test(pathname) ? empty(404) : sitePage(req)
+        return /^\/(api|auth|ws)(\/|$)/.test(pathname) ? empty(404) : sitePage(req, await lerCatalogo(env.DB))
     }
+  },
+
+  /** Uma vez por dia. */
+  async scheduled(_event, env) {
+    await apagarDenunciasAntigas(env.DB, Date.now())
   },
 } satisfies ExportedHandler<Env>
 

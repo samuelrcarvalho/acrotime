@@ -1,12 +1,13 @@
 import { env } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
+import admin from '../public/admin.js?raw'
 import app from '../public/app.js?raw'
 import conversa from '../public/conversa.js?raw'
 import demo from '../public/demo.js?raw'
 import dom from '../public/dom.js?raw'
 import sigla from '../public/sigla.js?raw'
 
-const source = app + conversa + demo + dom + sigla
+const source = admin + app + conversa + demo + dom + sigla
 
 test('o cliente nunca interpreta texto de jogador como HTML', () => {
   expect(source.length).toBeGreaterThan(1000)

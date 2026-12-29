@@ -162,6 +162,17 @@ button.papel:disabled { background: #e4e9f1; color: #475070; cursor: default; }
 
 .rodape { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; text-align: center; }
 
+/* janela com as ações sobre alguém da conversa */
+.pessoa {
+  width: min(400px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 3px; background: var(--papel); color: var(--tinta);
+  box-shadow: 0 8px 30px #0008;
+}
+.pessoa::backdrop { background: #1d2b6466; }
+.pessoa[open] { display: grid; gap: 10px; }
+#conversa .pessoa button { min-height: 48px; padding: 6px 14px; border: 2px solid var(--tinta); border-radius: 8px; background: #fff; text-align: left; }
+#conversa .pessoa button:hover { background: var(--bilhete); }
+#conversa .pessoa .cancelar { border-color: transparent; background: none; text-align: center; text-decoration: underline; }
+
 /* escolha da sala */
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0 0 6px; }

@@ -9,6 +9,10 @@ declare namespace Cloudflare {
     LIMITE_CONEXOES: RateLimit
     /** Sem ele, a entrada com Google fica desligada. */
     GOOGLE_CLIENT_ID?: string
+    /** Entrada da área administrativa com Google. Separado para não ligar a dos jogadores junto. */
+    ADMIN_GOOGLE_CLIENT_ID?: string
+    /** Segredo: e-mails dos administradores, separados por vírgula. O repositório é público, então não vão no código. */
+    ADMIN_EMAILS?: string
     /** Segredo que assina as sessões; mínimo de 32 caracteres. */
     SESSION_SECRET?: string
     /** '1' liga o login de desenvolvimento. Nunca definir em produção. */

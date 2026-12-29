@@ -1,12 +1,15 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CHAT_HISTORY, checkChat, getPack, humanIds, MAX_HUMANS, nextWakeAt, parseClientMsg, step,
-  type Effect, type GameEvent, type LanguagePack, type MatchState, type MensagemConversa, type ServerMsg,
+  type Effect, type GameEvent, type LanguagePack, type ClientMsg, type MatchState, type MensagemConversa, type ServerMsg,
 } from '@acrotime/game-core'
+import { GERAL, lerCatalogo, pacoteDe } from './catalogo'
 import { parseRoomName } from './lobby'
+import { guardarDenuncia } from './moderacao'
 
 export const CLOSE_REPLACED = 4001
 export const CLOSE_IDLE = 4002
+export const CLOSE_BLOCKED = 4003
 
 /** Mensagens que cada pessoa pode mandar de uma vez, e em quanto tempo recupera cada uma. */
 const BURST = 20
@@ -14,6 +17,10 @@ const REFILL_MS = 5_000
 /** O mesmo para a conversa, numa folga à parte: papo não pode custar a frase. */
 const CHAT_BURST = 5
 const CHAT_REFILL_MS = 3_000
+const REPORT_BURST = 5
+const REPORT_REFILL_MS = 60_000
+
+const packPadrao = getPack('pt-BR')!
 
 /** Tudo que a sala guarda, num único valor: cada gravação custa uma linha. */
 interface Saved {
@@ -27,6 +34,9 @@ interface Saved {
 /** Sala: casca em volta das regras. Recebe eventos, chama step, grava, avisa e agenda. */
 export class Room extends DurableObject<Env> {
   private saved: Saved = { name: '', state: null, alarmAt: null, chat: [] }
+
+  /** Temas e salas do momento. Só muda na entrada de alguém e na troca de fase, que é quando se sorteia tema. */
+  private pack: LanguagePack | null = null
 
   /** Folga de cada pessoa, só em memória: a sala só dorme quando ninguém manda nada. */
   private quota = new Map<string, { left: number; at: number }>()
@@ -43,6 +53,7 @@ export class Room extends DurableObject<Env> {
     const userId = req.headers.get('x-usuario')!
     const nick = decodeURIComponent(req.headers.get('x-apelido')!)
     this.saved.name = req.headers.get('x-sala')!
+    this.pack = pacoteDe(await lerCatalogo(this.env.DB))
 
     const present = humanIds(this.saved.state)
     if (!present.includes(userId) && present.length >= MAX_HUMANS) {
@@ -62,6 +73,7 @@ export class Room extends DurableObject<Env> {
     const playerId = this.playerOf(ws)
     const msg = parseClientMsg(raw)
     if (msg?.tipo === 'conversar') return this.talk(ws, playerId, msg.texto)
+    if (msg?.tipo === 'denunciar') return this.reportPlayer(ws, playerId, msg)
     if (!this.spend(playerId, BURST, REFILL_MS)) return this.send(ws, { tipo: 'erro', codigo: 'muitas_mensagens' })
     if (!msg) return this.send(ws, { tipo: 'erro', codigo: 'mensagem_invalida' })
     if (msg.tipo === 'enviar_frase') await this.apply({ type: 'submit', playerId, text: msg.texto })
@@ -79,6 +91,7 @@ export class Room extends DurableObject<Env> {
   }
 
   async alarm() {
+    this.pack = pacoteDe(await lerCatalogo(this.env.DB))
     // O alarme pode tocar alguns milissegundos antes; ele sempre avança a fase que o agendou.
     const now = Math.max(Date.now(), nextWakeAt(this.saved.state) ?? 0)
     this.saved.alarmAt = null
@@ -106,11 +119,36 @@ export class Room extends DurableObject<Env> {
     if (!this.spend(`conversa:${playerId}`, CHAT_BURST, CHAT_REFILL_MS)) return refuse('muitas')
     const author = this.saved.state?.players.find((p) => p.id === playerId)
     if (!author || this.saved.state?.phase === 'votacao') return refuse('pausa')
-    const check = checkChat(raw, this.pack())
+    const check = checkChat(raw, this.currentPack())
     if (!check.ok) return refuse(check.reason)
     const msg = { id: crypto.randomUUID(), autorId: playerId, apelido: author.nick, texto: check.text }
     this.saved.chat = [...this.saved.chat, msg].slice(-CHAT_HISTORY)
     for (const to of this.ctx.getWebSockets()) this.send(to, { tipo: 'conversa', mensagens: [msg] })
+  }
+
+  /** A conversa que vai na denúncia é a que a sala tem, não a que o denunciante diz ter visto. */
+  private async reportPlayer(ws: WebSocket, playerId: string, msg: Extract<ClientMsg, { tipo: 'denunciar' }>) {
+    if (!this.spend(`denuncia:${playerId}`, REPORT_BURST, REPORT_REFILL_MS)) return this.send(ws, { tipo: 'erro', codigo: 'muitas_mensagens' })
+    const { chat, state, name } = this.saved
+    const apelido =
+      chat.findLast((m) => m.autorId === msg.jogadorId)?.apelido ??
+      state?.players.find((p) => p.id === msg.jogadorId && !p.isBot)?.nick
+    if (!apelido || msg.jogadorId === playerId) return this.send(ws, { tipo: 'erro', codigo: 'denuncia_invalida' })
+    try {
+      await guardarDenuncia(this.env.DB, {
+        sala: parseRoomName(name).universeId ?? GERAL, denuncianteId: playerId, denunciadoId: msg.jogadorId, apelido, motivo: msg.motivo, conversa: chat,
+      }, Date.now())
+    } catch (error) {
+      console.error('falha ao guardar a denúncia', error)
+      return this.send(ws, { tipo: 'erro', codigo: 'denuncia_falhou' })
+    }
+    this.send(ws, { tipo: 'denuncia_recebida', jogadorId: msg.jogadorId })
+  }
+
+  /** Chamada pela administração. As mensagens da pessoa também saem do histórico. */
+  async block(userId: string): Promise<void> {
+    this.saved.chat = this.saved.chat.filter((m) => m.autorId !== userId)
+    for (const ws of this.ctx.getWebSockets(userId)) ws.close(CLOSE_BLOCKED, 'bloqueado')
   }
 
   private async gone(ws: WebSocket) {
@@ -124,17 +162,16 @@ export class Room extends DurableObject<Env> {
     // Sala vazia só acorda para alguém entrar; um fechamento atrasado não muda nada.
     if (!before && event.type !== 'join') return
     const { universeId } = parseRoomName(this.saved.name)
-    const { state, effects } = step(before, event, { now, rng: Math.random, pack: this.pack(), universeId })
+    const { state, effects } = step(before, event, { now, rng: Math.random, pack: this.currentPack(), universeId })
     this.saved.state = state
     if (JSON.stringify(state) !== JSON.stringify(before)) this.persist()
     for (const effect of effects) this.perform(effect)
     if (humanIds(before).join() !== humanIds(state).join()) await this.report()
   }
 
-  private pack(): LanguagePack {
-    const pack = getPack(parseRoomName(this.saved.name).lang)
-    if (!pack) throw new Error(`idioma desconhecido na sala "${this.saved.name}"`)
-    return pack
+  /** Sala que acordou com uma mensagem ainda não leu o catálogo: até a próxima fase, vale o que veio com o jogo. */
+  private currentPack(): LanguagePack {
+    return this.pack ?? packPadrao
   }
 
   private persist() {

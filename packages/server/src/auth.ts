@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTVerifyGetKey } from 'jose'
+import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTPayload, type JWTVerifyGetKey } from 'jose'
 
 const COOKIE = 'sessao'
 const SESSION_SECONDS = 30 * 24 * 60 * 60
@@ -6,8 +6,8 @@ const MIN_SECRET = 32
 
 export const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 
-/** Devolve o identificador do usuário no Google, ou null se o token não serve. */
-export async function verifyGoogleToken(token: string, clientId: string, getKey: JWTVerifyGetKey): Promise<string | null> {
+/** Conteúdo de um token do Google feito para o nosso cliente, ou null se ele não serve. */
+export async function googleClaims(token: string, clientId: string, getKey: JWTVerifyGetKey): Promise<JWTPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getKey, {
       algorithms: ['RS256'],
@@ -15,11 +15,15 @@ export async function verifyGoogleToken(token: string, clientId: string, getKey:
       issuer: ['https://accounts.google.com', 'accounts.google.com'],
       requiredClaims: ['exp', 'sub'],
     })
-    return payload.sub ?? null
+    return payload
   } catch {
     return null
   }
 }
+
+/** Devolve o identificador do usuário no Google, ou null se o token não serve. */
+export const verifyGoogleToken = async (token: string, clientId: string, getKey: JWTVerifyGetKey): Promise<string | null> =>
+  (await googleClaims(token, clientId, getKey))?.sub ?? null
 
 /** Segredo ausente ou curto impede qualquer sessão de ser criada ou aceita. */
 export const isUsableSecret = (secret: string | undefined): secret is string =>

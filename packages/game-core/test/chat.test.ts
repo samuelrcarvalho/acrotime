@@ -17,3 +17,9 @@ test('contrato: conversar precisa de texto', () => {
   expect(parseClientMsg('{"tipo":"conversar","texto":"oi","x":1}')).toEqual({ tipo: 'conversar', texto: 'oi' })
   expect(parseClientMsg('{"tipo":"conversar","texto":1}')).toBeNull()
 })
+
+test('contrato: denunciar aceita só os motivos conhecidos', () => {
+  expect(parseClientMsg('{"tipo":"denunciar","jogadorId":"b","motivo":"spam"}')).toEqual({ tipo: 'denunciar', jogadorId: 'b', motivo: 'spam' })
+  expect(parseClientMsg('{"tipo":"denunciar","jogadorId":"b","motivo":"x"}')).toBeNull()
+  expect(parseClientMsg('{"tipo":"denunciar","motivo":"spam"}')).toBeNull()
+})

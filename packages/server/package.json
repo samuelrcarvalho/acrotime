@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply DB --local && wrangler dev --var DEV_LOGIN:1 --var SESSION_SECRET:somente-desenvolvimento-local-32c",
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev --var DEV_LOGIN:1 --var ADMIN_EMAILS:admin@teste.local --var SESSION_SECRET:somente-desenvolvimento-local-32c",
     "test": "vitest run",
     "typecheck": "WRANGLER_HIDE_BANNER=true wrangler types --include-env=false >/dev/null && tsc -p ."
   },

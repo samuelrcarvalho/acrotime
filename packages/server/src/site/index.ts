@@ -1,15 +1,12 @@
-import { getPack, MAX_HUMANS, WRITE_MS } from '@acrotime/game-core'
+import { MAX_HUMANS, WRITE_MS } from '@acrotime/game-core'
+import { nomeOriginal, temasLigados, type Sala } from '../catalogo'
 import { html, type Html } from './html'
 import { SALAS, type TextoDaSala } from './salas'
 import { LEITURAS } from './textos'
 
-const pack = getPack('pt-BR')!
-/** A geral primeiro; as outras, na ordem do idioma. */
-const salas = [
-  { id: 'geral', nome: 'Sala geral', temas: pack.themes },
-  ...pack.universes.map((u) => ({ id: u.id, nome: u.name, temas: u.themes })),
-].map((sala) => ({ ...sala, texto: SALAS[sala.id]! }))
-type Sala = (typeof salas)[number]
+/** Título e exemplos escritos para a sala. Sala criada na administração, ou que mudou de nome, não os tem. */
+const proprio = (sala: Sala): TextoDaSala | null =>
+  Object.hasOwn(SALAS, sala.id) && nomeOriginal(sala.id) === sala.nome ? SALAS[sala.id]! : null
 
 interface Pagina {
   titulo: string
@@ -32,13 +29,13 @@ const amostra = ({ desafio, dica }: TextoDaSala) => html`
 </div>`
 
 const cartoes = (lista: Sala[]) => html`
-<ul class="salas">${lista.map((s) => html`<li><a href="/salas/${s.id}">${s.nome}<small>${s.texto.resumo}</small></a></li>`)}</ul>`
+<ul class="salas">${lista.map((s) => html`<li><a href="/salas/${s.id}">${s.nome}<small>${s.resumo}</small></a></li>`)}</ul>`
 
 const exemplos = ({ exemplos }: TextoDaSala) => html`
 <section><h2>Exemplos de frase</h2>
 <ul class="frases">${exemplos.map((e) => html`<li><b>${e.sigla}</b><p>${e.frase}</p><small class="fraco">Tema: ${e.tema}</small></li>`)}</ul></section>`
 
-const inicio: Pagina = {
+const inicio = (salas: Sala[]): Pagina => ({
   titulo: 'AcroTime: jogo de siglas ao vivo e de graça',
   descricao: 'Sai uma sigla, você inventa a frase e todo mundo vota na melhor. Jogue siglas ao vivo com outras pessoas, de graça e sem cadastro.',
   amostra: true,
@@ -56,43 +53,51 @@ const inicio: Pagina = {
 </ol></section>
 <section><h2>Escolha o assunto</h2>${cartoes(salas)}</section>
 ${exemplos(SALAS.geral!)}`,
-}
+})
 
-const paginaDaSala = ({ id, nome, temas, texto }: Sala): Pagina => ({
-  titulo: `${texto.titulo} | AcroTime`,
-  descricao: texto.texto,
-  amostra: true,
-  corpo: html`
+function paginaDaSala(sala: Sala, salas: Sala[]): Pagina {
+  const { id, nome, texto } = sala
+  const escrito = proprio(sala)
+  const titulo = escrito?.titulo ?? `Jogo de siglas: ${nome}`
+  return {
+    titulo: `${titulo} | AcroTime`,
+    descricao: texto,
+    amostra: true,
+    corpo: html`
 <section class="abre"><div>
-<h1>${texto.titulo}</h1>${rabisco}
-<p>${texto.texto}</p>
+<h1>${titulo}</h1>${rabisco}
+<p>${texto}</p>
 <a class="principal" href="/jogar?sala=${id}">Entrar na sala</a>
-</div>${amostra(texto)}</section>
+</div>${amostra(escrito ?? SALAS.geral!)}</section>
 <section><h2>Alguns temas desta sala</h2>
-<ul class="temas">${temas.slice(0, 8).map((t) => html`<li><span>${t}</span></li>`)}</ul></section>
-${exemplos(texto)}
+<ul class="temas">${temasLigados(sala).slice(0, 8).map((t) => html`<li><span>${t}</span></li>`)}</ul></section>
+${escrito && exemplos(escrito)}
 <section class="texto"><h2>Como é a sala ${nome}</h2>
 <p>Você entra na hora, com até ${MAX_HUMANS} pessoas. Se faltar gente, robôs completam até alguém chegar, sempre marcados como robôs. Entre uma votação e outra dá para conversar com a sala. As regras completas estão em <a href="/como-jogar">como jogar</a>.</p></section>
 <section><h2>Outras salas</h2>${cartoes(salas.filter((s) => s.id !== id))}</section>`,
-})
+  }
+}
 
-const paginas = new Map<string, Pagina>([
-  ['/', inicio],
-  ...salas.map((s): [string, Pagina] => [`/salas/${s.id}`, paginaDaSala(s)]),
-  ...Object.entries(LEITURAS).map(([path, l]): [string, Pagina] => [path, {
+const leituras = new Map<string, Pagina>(
+  Object.entries(LEITURAS).map(([path, l]): [string, Pagina] => [path, {
     titulo: `${l.titulo} | AcroTime`,
     descricao: l.descricao,
     oculta: l.rascunho,
     corpo: html`<article class="texto"><h1>${l.titulo}</h1>${l.corpo}</article>`,
-  }]),
-])
+  }]))
 
-const naoExiste: Pagina = {
+function acharPagina(path: string, salas: Sala[]): Pagina | null {
+  if (path === '/') return inicio(salas)
+  const sala = salas.find((s) => path === `/salas/${s.id}`)
+  return sala ? paginaDaSala(sala, salas) : (leituras.get(path) ?? null)
+}
+
+const naoExiste = (salas: Sala[]): Pagina => ({
   titulo: 'Página não encontrada | AcroTime',
   descricao: 'Essa página não existe.',
   oculta: true,
   corpo: html`<article class="texto"><h1>Essa página não existe</h1><p>O endereço pode ter mudado. Escolha uma sala ou volte ao <a href="/">início</a>.</p>${cartoes(salas)}</article>`,
-}
+})
 
 const documento = (p: Pagina, origin: string, path: string) => html`<!doctype html>
 <html lang="pt-BR">
@@ -127,22 +132,23 @@ ${p.corpo}
 </body>
 </html>`
 
-const mapa = (origin: string) => html`<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...paginas.keys()].map((path) => html`<url><loc>${origin}${path}</loc></url>`)}</urlset>`
+const mapa = (origin: string, paths: string[]) => html`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((path) => html`<url><loc>${origin}${path}</loc></url>`)}</urlset>`
 
 /** Páginas do site. O jogo em si é o arquivo estático /jogar. */
-export function sitePage(req: Request): Response {
+export function sitePage(req: Request, todas: Sala[]): Response {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 404 })
   const { origin, pathname } = new URL(req.url)
+  const salas = todas.filter((s) => s.ativa)
   const reply = (body: Html, type: string, status = 200) =>
     new Response(req.method === 'HEAD' ? null : body.toString(), {
       status,
       headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': status === 200 ? 'public, max-age=300' : 'no-store' },
     })
-  if (pathname === '/sitemap.xml') return reply(mapa(origin), 'application/xml')
-  const pagina = paginas.get(pathname)
+  if (pathname === '/sitemap.xml') return reply(mapa(origin, ['/', ...salas.map((s) => `/salas/${s.id}`), ...leituras.keys()]), 'application/xml')
+  const pagina = acharPagina(pathname, salas)
   if (pagina) return reply(documento(pagina, origin, pathname), 'text/html')
   const semBarra = pathname.replace(/\/+$/, '')
-  if (paginas.has(semBarra)) return Response.redirect(origin + semBarra, 301)
-  return reply(documento(naoExiste, origin, pathname), 'text/html', 404)
+  if (semBarra !== '' && acharPagina(semBarra, salas)) return Response.redirect(origin + semBarra, 301)
+  return reply(documento(naoExiste(salas), origin, pathname), 'text/html', 404)
 }

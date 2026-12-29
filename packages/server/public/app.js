@@ -19,6 +19,8 @@ const ERROS = {
   fora_de_fase: 'O tempo dessa fase já acabou.',
   nao_pode_escrever: 'Você entrou no meio: escreve a partir da próxima rodada.',
   voto_invalido: 'Esse voto não vale.',
+  denuncia_invalida: 'Não dá mais para denunciar essa pessoa: ela saiu da sala.',
+  denuncia_falhou: 'A denúncia não foi enviada. Tente de novo.',
   muitas_mensagens: 'Calma! Espere uns segundos e tente de novo.',
 }
 const FASES = { sorteio: 'Prepare-se', escrita: 'Escreva', votacao: 'Vote', resultado: 'Resultado', podio: 'Fim da partida' }
@@ -44,7 +46,8 @@ async function start() {
   proceed(await res.json())
 }
 
-const proceed = (user) => (user.apelido === null ? showNick() : play())
+const BLOQUEADO = 'Seu acesso foi bloqueado por desrespeitar as regras do chat.'
+const proceed = (user) => (user.bloqueado ? showBlocked() : user.apelido === null ? showNick() : play())
 
 function textForm(label, button, onSubmit, extra) {
   const input = h('input', { 'aria-label': label, placeholder: label, required: true, maxLength: 40 })
@@ -166,7 +169,7 @@ const topo = h('header', { id: 'topo' })
 const acao = h('section', { id: 'acao' })
 const aviso = h('p', { id: 'aviso', role: 'status' })
 const placar = h('section', { id: 'placar' })
-const conversa = criarConversa({ enviar: (texto) => send({ tipo: 'conversar', texto }), rostoDe: (id) => faceOf(id) })
+const conversa = criarConversa({ enviar: (texto) => send({ tipo: 'conversar', texto }), denunciar: (jogadorId, motivo) => send({ tipo: 'denunciar', jogadorId, motivo }), rostoDe: (id) => faceOf(id) })
 /** No computador, a coluna da direita; no celular, some e deixa o placar no pé e a conversa por cima. */
 const lado = h('aside', { id: 'lado' }, placar, conversa.painel)
 /** Recado abaixo da ação; os de recusa saem em vermelho. */
@@ -203,15 +206,19 @@ function connect() {
     if (ws !== socket) return
     game = null
     if (e.code === 4001) return showStopped('O jogo foi aberto em outra aba ou aparelho.')
+    if (e.code === 4003) return showBlocked()
     if (e.code === 4002) return showStopped('Você saiu da sala por ficar parado.')
     const wait = Math.min(8, 2 ** failures++)
     mostrar(logo(), h('p', { role: 'status' }, 'Conexão perdida. Tentando voltar...'))
     // Se a sessão acabou, insistir não adianta: volta para o login.
     const session = await api('GET', '/api/eu').catch(() => null)
     if (session?.status === 401) return showLogin()
+    if (session?.ok && (await session.json()).bloqueado) return showBlocked()
     setTimeout(() => ws === socket && connect(), wait * 1000)
   }
 }
+
+const showBlocked = () => mostrar(logo(), h('p', {}, BLOQUEADO), h('a', { href: '/regras-do-chat' }, 'Ver as regras do chat'))
 
 function showStopped(text) {
   mostrar(logo(), h('p', {}, text), h('button', { className: 'principal', onclick: play }, 'Voltar ao jogo'))
@@ -303,6 +310,8 @@ function receive(msg) {
       return drawPlayers()
     case 'conversa':
       return conversa.receber(msg.mensagens, msg.anteriores)
+    case 'denuncia_recebida':
+      return conversa.denunciada(msg.jogadorId)
     case 'conversa_recusada':
       return conversa.recusar(msg.motivo)
     case 'retomada':

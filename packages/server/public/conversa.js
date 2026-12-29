@@ -9,9 +9,16 @@ const RECUSAS = {
   pausa: 'A conversa está em pausa até o resultado.',
   muitas: 'Calma! Espere uns segundos e mande de novo.',
 }
+const MOTIVOS = {
+  ofensa: 'Ofensa, ameaça ou preconceito',
+  sexual: 'Conteúdo sexual',
+  dados: 'Pediu ou expôs dados pessoais',
+  spam: 'Propaganda ou golpe',
+  outro: 'Outro motivo',
+}
 const NA_TELA = 100
 
-export function criarConversa({ enviar, rostoDe }) {
+export function criarConversa({ enviar, denunciar, rostoDe }) {
   let eu = null
   let mensagens = []
   let novas = 0
@@ -38,9 +45,11 @@ export function criarConversa({ enviar, rostoDe }) {
   const pausa = h('p', { className: 'pausa', hidden: true }, 'Conversa em pausa até o resultado, para ninguém pedir voto.')
   const contador = h('span', { className: 'novas', hidden: true })
   const botao = h('button', { id: 'abrir-conversa', type: 'button', 'aria-expanded': 'false', onclick: () => abrir(true) }, 'Conversa', contador)
+  /** Janela aberta pelo nome de alguém. Fecha com Esc ou no botão. */
+  const janela = h('dialog', { className: 'pessoa' })
   const painel = h('section', { id: 'conversa', 'aria-label': 'Conversa' },
     h('div', { className: 'linha' }, h('h2', {}, 'Conversa'), h('button', { className: 'fechar', type: 'button', onclick: () => abrir(false) }, 'Fechar')),
-    lista, calados, recado, form, pausa)
+    lista, calados, recado, form, pausa, janela)
 
   // Quem está lendo a última mensagem continua nela quando chega outra ou quando o teclado encolhe a lista.
   let noFim = true
@@ -77,6 +86,30 @@ export function criarConversa({ enviar, rostoDe }) {
     botao.setAttribute('aria-label', n === 0 ? 'Conversa' : `Conversa, ${n} ${n === 1 ? 'mensagem nova' : 'mensagens novas'}`)
   }
 
+  const opcao = (texto, onclick, className = '') => h('button', { type: 'button', className, onclick }, texto)
+  const cancelar = () => opcao('Cancelar', () => janela.close(), 'cancelar')
+
+  function escolherAcao(id, apelido) {
+    janela.replaceChildren(
+      h('h2', {}, apelido),
+      opcao('Silenciar só para mim', () => { janela.close(); silenciar(id, apelido) }),
+      opcao('Denunciar', () => escolherMotivo(id, apelido)),
+      cancelar())
+    if (!janela.open) janela.showModal()
+  }
+
+  function escolherMotivo(id, apelido) {
+    janela.replaceChildren(
+      h('h2', {}, `Denunciar ${apelido}`),
+      h('p', {}, 'As últimas mensagens da sala vão junto. A pessoa não fica sabendo quem denunciou.'),
+      ...Object.entries(MOTIVOS).map(([motivo, texto]) => opcao(texto, () => {
+        janela.close()
+        if (denunciar(id, motivo) === false) recado.textContent = 'Sem conexão. Tente de novo.'
+      })),
+      cancelar())
+    janela.querySelector('button').focus()
+  }
+
   function silenciar(id, apelido) {
     silenciados.set(id, apelido)
     desenhar()
@@ -90,7 +123,7 @@ export function criarConversa({ enviar, rostoDe }) {
       return h('li', { className: seguida ? 'seguida' : '' },
         !seguida && rostoDe(m.autorId),
         h('span', { className: 'balao' },
-          !seguida && h('button', { type: 'button', title: `Silenciar ${m.apelido}`, 'aria-label': `${m.apelido}: silenciar`, onclick: () => silenciar(m.autorId, m.apelido) }, m.apelido),
+          !seguida && h('button', { type: 'button', title: 'Silenciar ou denunciar', 'aria-label': `${m.apelido}: silenciar ou denunciar`, onclick: () => escolherAcao(m.autorId, m.apelido) }, m.apelido),
           m.texto))
     }))
     calados.replaceChildren(...[...silenciados].map(([id, apelido]) =>
@@ -129,6 +162,15 @@ export function criarConversa({ enviar, rostoDe }) {
       recado.textContent = RECUSAS[motivo] ?? RECUSAS.pausa
       if (campo.value === '') campo.value = ultima
     },
+    /** O servidor guardou a denúncia: quem denunciou também deixa de ver a pessoa. */
+    denunciada(id) {
+      const apelido = mensagens.find((m) => m.autorId === id)?.apelido
+      if (apelido) silenciar(id, apelido)
+      recado.textContent = 'Denúncia enviada. Obrigado por avisar.'
+    },
+    avisar(texto) {
+      recado.textContent = texto
+    },
     /** Hora de escrever ou votar: no celular a conversa sai da frente. */
     fase(nome) {
       const parada = nome === 'votacao'
@@ -136,7 +178,10 @@ export function criarConversa({ enviar, rostoDe }) {
       pausa.hidden = !parada
       if (parada) recado.textContent = ''
       // A mesma fase é anunciada de novo quando todos terminam: aí não fecha na cara de quem conversa.
-      if (nome !== faseAtual && (nome === 'escrita' || parada)) abrir(false)
+      if (nome !== faseAtual && (nome === 'escrita' || parada)) {
+        abrir(false)
+        janela.close()
+      }
       faseAtual = nome
     },
   }

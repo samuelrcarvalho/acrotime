@@ -42,6 +42,11 @@ export class Lobby extends DurableObject<Env> {
     this.save()
   }
 
+  /** Salas onde a pessoa tem lugar: pode ser mais de uma, se trocou há pouco. */
+  async roomsOf(userId: string): Promise<string[]> {
+    return Object.entries(this.rooms).filter(([, ids]) => ids.includes(userId)).map(([name]) => name)
+  }
+
   /** Pessoas em cada universo; a sala geral é a chave vazia. */
   async counts(): Promise<Record<string, number>> {
     const totals: Record<string, number> = {}
