@@ -45,7 +45,7 @@ async function start() {
 
 const proceed = (user) => (user.apelido === null ? showNick() : play())
 
-function textForm(label, button, onSubmit) {
+function textForm(label, button, onSubmit, extra) {
   const input = h('input', { 'aria-label': label, placeholder: label, required: true, maxLength: 40 })
   const error = h('p', { role: 'alert' })
   return h(
@@ -56,7 +56,7 @@ function textForm(label, button, onSubmit) {
         error.textContent = (await onSubmit(input.value)) ?? ''
       },
     },
-    h('section', {}, input, h('button', { className: 'principal' }, button), error),
+    h('section', {}, input, extra, h('button', { className: 'principal' }, button), error),
   )
 }
 
@@ -73,6 +73,35 @@ const exemplo = () =>
       h('span', { className: 'fraco' }, 'Desculpa para chegar atrasado'),
       h('strong', {}, 'Perdi a Chave no Miolo do Gato')))
 
+/** A sala escolhida fica no aparelho; sem armazenamento, vale enquanto a página estiver aberta. */
+let sala = 'geral'
+try {
+  sala = localStorage.getItem('sala') ?? sala
+} catch {}
+function escolher(id) {
+  sala = id
+  try {
+    localStorage.setItem('sala', id)
+  } catch {}
+}
+
+/** Lista de salas para escolher. Sem resposta do servidor, a pessoa joga assim mesmo, na sala que já valia. */
+function salas() {
+  const lista = h('div', { className: 'salas' })
+  const quadro = h('fieldset', { hidden: true }, h('legend', {}, 'Onde quer jogar?'), lista)
+  api('GET', '/api/salas').then(async (res) => {
+    if (!res.ok) return
+    const todas = await res.json()
+    if (!todas.some((s) => s.id === sala)) escolher('geral')
+    lista.replaceChildren(...todas.map((s) =>
+      h('label', { className: 'sala' },
+        h('input', { type: 'radio', name: 'sala', value: s.id, checked: s.id === sala, onchange: () => escolher(s.id) }),
+        h('span', {}, h('b', {}, s.nome), h('small', {}, s.jogando > 0 ? `${s.jogando} jogando` : 'vazia')))))
+    quadro.hidden = false
+  }).catch(() => {})
+  return quadro
+}
+
 /** Primeira tela: basta um nome. A entrada com Google só aparece se estiver ligada no servidor. */
 async function showLogin() {
   const google = h('div')
@@ -86,7 +115,7 @@ async function showLogin() {
         if (res.ok) return play()
         if (res.status === 429) return 'Muita gente entrou por essa rede agora. Espere um minuto e tente de novo.'
         return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível entrar. Tente de novo.'
-      }),
+      }, salas()),
       google, error),
   )
   const config = await (await api('GET', '/api/config')).json()
@@ -152,7 +181,7 @@ function play() {
 }
 
 function connect() {
-  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
+  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?sala=${encodeURIComponent(sala)}`)
   ws = socket
   socket.onmessage = (e) => ws === socket && receive(JSON.parse(e.data))
   socket.onclose = async (e) => {
@@ -178,11 +207,28 @@ async function trocarNome() {
   if (!confirm('Trocar de nome tira você desta partida e zera seus pontos. Quer trocar?')) return
   const res = await api('POST', '/auth/sair').catch(() => null)
   if (!res?.ok) return avisar('Não foi possível trocar o nome. Tente de novo.', true)
+  largar()
+  showLogin()
+}
+
+function largar() {
   const socket = ws
   ws = null
   game = null
   socket?.close(1000)
-  showLogin()
+}
+
+/** O lugar na sala antiga fica guardado por um minuto, então dá para voltar. */
+function trocarSala() {
+  largar()
+  mostrar(
+    logo(),
+    h('form', { onsubmit: (e) => { e.preventDefault(); play() } },
+      h('section', {},
+        salas(),
+        h('button', { className: 'principal' }, 'Jogar'),
+        h('p', { className: 'fraco' }, 'Seu lugar na partida que você deixou fica guardado por 1 minuto.'))),
+  )
 }
 
 const send = (msg) => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify(msg))
@@ -202,7 +248,7 @@ function receive(msg) {
   switch (msg.tipo) {
     case 'fase': {
       const same = game.fase === msg.fase && game.rodada === msg.rodada
-      Object.assign(game, { fase: msg.fase, rodada: msg.rodada, terminaEm: msg.terminaEm, sigla: msg.sigla, tema: msg.tema })
+      Object.assign(game, { fase: msg.fase, rodada: msg.rodada, terminaEm: msg.terminaEm, sigla: msg.sigla, tema: msg.tema, universo: msg.universo })
       if (same) return
       avisar('')
       if (msg.fase === 'sorteio') {
@@ -258,19 +304,22 @@ function drawAll() {
   drawPlayers()
 }
 
+/** Tema com o universo na frente, quando há um. */
+const tema = () => [game.universo && h('span', { className: 'universo' }, game.universo), game.universo && ' ', game.tema].filter(Boolean)
+
 function drawTop() {
   const [dica, titulo] = {
-    sorteio: ['O tema é', game.tema],
-    escrita: ['Escreva sobre o tema', game.tema],
-    votacao: [`Tema: ${game.tema}`, 'Qual é a melhor?'],
-    resultado: [`Tema: ${game.tema}`, 'Quem escreveu o quê'],
-    podio: ['Fim da partida', campeao()],
+    sorteio: [['O tema é'], tema()],
+    escrita: [['Escreva sobre o tema'], tema()],
+    votacao: [['Tema: ', ...tema()], ['Qual é a melhor?']],
+    resultado: [['Tema: ', ...tema()], ['Quem escreveu o quê']],
+    podio: [['Fim da partida'], [campeao()]],
   }[game.fase]
   topo.replaceChildren(
     h('div', { className: 'linha' }, h('span', {}, `Rodada ${game.rodada} de ${game.totalRodadas} · ${FASES[game.fase]}`), relogio),
     barra,
-    h('div', { className: 'linha' }, h('p', { className: 'dica' }, dica), progresso),
-    h('h1', {}, titulo),
+    h('div', { className: 'linha' }, h('p', { className: 'dica' }, ...dica), progresso),
+    h('h1', {}, ...titulo),
     rabisco(),
   )
   tickClock()
@@ -386,7 +435,9 @@ function drawPlayers() {
         h('span', { className: 'info' },
           h('span', { className: 'quem' }, j.id === me ? 'você' : j.robo ? 'robô' : j.conectado ? '' : 'caiu'),
           h('span', { className: 'pts' }, h('b', {}, String(j.pontos)), ' pts'))))),
-    h('button', { className: 'trocar', type: 'button', onclick: trocarNome }, 'Não é você? Trocar nome'),
+    h('div', { className: 'trocar' },
+      h('button', { type: 'button', onclick: trocarSala }, 'Trocar de sala'),
+      h('button', { type: 'button', onclick: trocarNome }, 'Trocar nome')),
   )
   // Sala cheia no celular: a fila rola para o lado, então começa mostrando você.
   const fila = placar.querySelector('ol')

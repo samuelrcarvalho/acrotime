@@ -72,6 +72,15 @@ nome, visual ou conteúdo de jogos existentes.
 - Tema sorteado de uma lista do idioma (cerca de 50 no início, por exemplo "Desculpas
   para chegar atrasado"), sem repetir dentro da partida. O tema orienta quem escreve e
   quem vota; o jogo não confere se a frase segue o tema.
+- Universos [decidido]: assuntos com temas próprios (Harry Potter, Homem-Aranha, Copa do
+  Mundo, Mundo Cristão, Tecnologia, Corrupção e Odontologia). Na sala geral, metade dos
+  sorteios sai deles. O nome do universo aparece junto do tema.
+- Salas temáticas [decidido]: cada universo também é uma sala, só com os temas dele. A
+  pessoa escolhe na entrada (a geral vem marcada) e pode trocar durante o jogo; o lugar na
+  sala antiga fica guardado por 1 minuto. As salas não se misturam.
+- Futuro [decidido]: uma área administrativa onde o administrador cadastra temas à mão.
+  Hoje eles ficam no pacote do idioma; as regras só conhecem a lista que recebem e cada
+  universo tem um id fixo, para a origem poder virar o banco de dados.
 
 ### 3.4 Conferência da frase
 

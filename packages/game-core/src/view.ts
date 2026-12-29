@@ -39,6 +39,7 @@ export function publicState(s: MatchState, playerId: string): PublicState {
     terminaEm: s.phaseEndsAt,
     sigla: s.acronym,
     tema: s.theme,
+    universo: s.universe ?? null,
     jogadores: s.players.map(toJogador),
     podeEscrever: (s.phase === 'sorteio' || s.phase === 'escrita') && me !== undefined && s.round >= me.writesFromRound,
     suaFrase: s.submissions[playerId]?.text ?? null,

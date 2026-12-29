@@ -55,11 +55,11 @@ export class TestSocket {
   close = () => this.ws.close(1000)
 }
 
-export const openSocket = (headers: Record<string, string>) =>
-  call('GET', '/ws', { headers: { upgrade: 'websocket', ...headers } })
+export const openSocket = (headers: Record<string, string>, sala?: string) =>
+  call('GET', sala ? `/ws?sala=${sala}` : '/ws', { headers: { upgrade: 'websocket', ...headers } })
 
-export async function connect(cookie: string): Promise<TestSocket> {
-  const res = await openSocket({ cookie })
+export async function connect(cookie: string, sala?: string): Promise<TestSocket> {
+  const res = await openSocket({ cookie }, sala)
   if (!res.webSocket) throw new Error(`conexão recusada: ${res.status}`)
   return new TestSocket(res.webSocket)
 }

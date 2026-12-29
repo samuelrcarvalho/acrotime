@@ -86,6 +86,17 @@ async function changeNick(req: Request, env: Env): Promise<Response> {
   return Response.json({ id: user.id, apelido: check.nick })
 }
 
+const lobbyOf = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName(LANG))
+
+/** A geral vem primeiro; as temáticas, na ordem do idioma. */
+async function listRooms(env: Env): Promise<Response> {
+  const counts = await lobbyOf(env).counts()
+  return Response.json([
+    { id: 'geral', nome: 'Sala geral', jogando: counts[''] ?? 0 },
+    ...pack.universes.map((u) => ({ id: u.id, nome: u.name, jogando: counts[u.id] ?? 0 })),
+  ])
+}
+
 /** Leva a pessoa a uma sala. Se a sala indicada encheu, a Recepção já foi corrigida e indica outra. */
 async function enterRoom(req: Request, env: Env): Promise<Response> {
   if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return empty(426)
@@ -94,9 +105,12 @@ async function enterRoom(req: Request, env: Env): Promise<Response> {
   const user = await currentUser(req, env)
   if (!user) return empty(401)
   if (user.nick === null) return empty(403)
-  const lobby = env.LOBBY.get(env.LOBBY.idFromName(LANG))
+  // Sala desconhecida (um universo retirado, por exemplo) leva à geral.
+  const wanted = new URL(req.url).searchParams.get('sala')
+  const universeId = pack.universes.find((u) => u.id === wanted)?.id ?? null
+  const lobby = lobbyOf(env)
   for (let attempt = 0; attempt < 3; attempt++) {
-    const name = await lobby.assign(user.id)
+    const name = await lobby.assign(user.id, universeId)
     // Cabeçalhos novos: nada do que o cliente mandou chega à sala.
     const headers = { upgrade: 'websocket', 'x-sala': name, 'x-usuario': user.id, 'x-apelido': encodeURIComponent(user.nick) }
     const res = await env.ROOM.get(env.ROOM.idFromName(name)).fetch('https://sala/', { headers })
@@ -112,6 +126,8 @@ export default {
     switch (route) {
       case 'GET /api/config':
         return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID ?? null })
+      case 'GET /api/salas':
+        return listRooms(env)
       case 'POST /auth/anonimo':
         return guestLogin(req, env)
       case 'POST /auth/google':

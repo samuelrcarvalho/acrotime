@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { drawAcronym, drawTheme, shuffle } from '../src'
+import { describe, expect, test } from 'vitest'
+import { drawAcronym, drawTheme, hasBlockedTerm, shuffle } from '../src'
 import { ptBR } from '../src/lang/pt-br'
 import { seeded } from './helpers'
 
@@ -32,12 +32,15 @@ test('letras raras saem menos', () => {
 test('tema não repete enquanto houver tema novo', () => {
   const rng = seeded(3)
   const used: string[] = []
-  for (let i = 0; i < 7; i++) used.push(drawTheme(used, ptBR, rng))
+  for (let i = 0; i < 7; i++) used.push(drawTheme(used, ptBR, rng).text)
   expect(new Set(used).size).toBe(7)
 })
 
 test('se todos os temas já saíram, ainda devolve um', () => {
-  expect(ptBR.themes).toContain(drawTheme(ptBR.themes, ptBR, seeded(4)))
+  const all = [...ptBR.themes, ...ptBR.universes.flatMap((u) => u.themes)]
+  expect(all).toContain(drawTheme(all, ptBR, seeded(4)).text)
+  const [u] = ptBR.universes
+  expect(u!.themes).toContain(drawTheme(all, ptBR, seeded(4), u!.id).text)
 })
 
 test('pacote pt-BR tem temas', () => {
@@ -52,4 +55,60 @@ test('shuffle mantém os elementos, muda a ordem e não altera a entrada', () =>
   expect(input).toEqual(Array.from({ length: 20 }, (_, i) => i))
   expect(out).not.toEqual(input)
   expect([...out].sort((a, b) => a - b)).toEqual(input)
+})
+
+describe('universos', () => {
+  const universeOf = (text: string) => ptBR.universes.find((u) => u.themes.includes(text)) ?? null
+
+  test('sala temática só sorteia temas do próprio universo, sem repetir', () => {
+    for (const u of ptBR.universes) {
+      const rng = seeded(5)
+      const used: string[] = []
+      for (let i = 0; i < 25; i++) {
+        const { text, universe } = drawTheme(used, ptBR, rng, u.id)
+        expect(u.themes).toContain(text)
+        expect(universe).toBe(u.name)
+        used.push(text)
+      }
+      expect(new Set(used).size).toBe(25)
+    }
+  })
+
+  test('sala geral mistura temas comuns e de todos os universos, meio a meio', () => {
+    const rng = seeded(6)
+    const drawn = Array.from({ length: 2000 }, () => drawTheme([], ptBR, rng))
+    for (const d of drawn) expect(d.universe).toBe(universeOf(d.text)?.name ?? null)
+    const common = drawn.filter((d) => d.universe === null).length
+    expect(common).toBeGreaterThan(850)
+    expect(common).toBeLessThan(1150)
+    expect(new Set(drawn.map((d) => d.universe)).size).toBe(ptBR.universes.length + 1)
+  })
+
+  test('na sala geral, um universo não volta enquanto houver outro sem usar', () => {
+    const rng = seeded(7)
+    const used: string[] = []
+    const seen: string[] = []
+    while (seen.length < ptBR.universes.length) {
+      const d = drawTheme(used, ptBR, rng)
+      used.push(d.text)
+      if (d.universe) seen.push(d.universe)
+    }
+    expect(new Set(seen).size).toBe(ptBR.universes.length)
+  })
+
+  test('conteúdo: 25 temas ou mais por universo, nenhum repetido, nada bloqueado', () => {
+    const all = [...ptBR.themes, ...ptBR.universes.flatMap((u) => u.themes)]
+    expect(new Set(all.map((t) => t.toLowerCase())).size).toBe(all.length)
+    expect(new Set(ptBR.universes.map((u) => u.id)).size).toBe(ptBR.universes.length)
+    for (const u of ptBR.universes) {
+      expect(u.id).toMatch(/^[a-z]+(-[a-z]+)*$/)
+      expect(u.id).not.toBe('geral')
+      expect(u.themes.length).toBeGreaterThanOrEqual(25)
+    }
+    for (const t of all) {
+      expect(t).toBe(t.trim())
+      expect(t.length).toBeLessThanOrEqual(56)
+      expect(hasBlockedTerm(t, ptBR)).toBe(false)
+    }
+  })
 })

@@ -43,7 +43,7 @@ export function step(prev: MatchState | null, event: GameEvent, ctx: Ctx): StepR
 
 function emptyState(): MatchState {
   return {
-    round: 0, phase: 'sorteio', phaseEndsAt: 0, fullEndsAt: 0, acronym: '', theme: '', usedThemes: [], players: [],
+    round: 0, phase: 'sorteio', phaseEndsAt: 0, fullEndsAt: 0, acronym: '', theme: '', universe: null, usedThemes: [], players: [],
     submissions: {}, phrases: [], votes: {}, botPlan: {}, results: [], champions: [], paused: null,
   }
 }
@@ -103,9 +103,10 @@ class Match {
   }
 
   private sendPhase() {
-    const { phase, round, phaseEndsAt, acronym, theme } = this.s
+    const { phase, round, phaseEndsAt, acronym, theme, universe } = this.s
     this.send('all', {
       tipo: 'fase', agora: this.ctx.now, fase: phase, rodada: round, terminaEm: phaseEndsAt, sigla: acronym, tema: theme,
+      universo: universe ?? null,
     })
   }
 
@@ -306,11 +307,13 @@ class Match {
   }
 
   private startRound(round: number) {
-    const { rng, pack } = this.ctx
+    const { rng, pack, universeId } = this.ctx
     const s = this.s
     s.round = round
     s.acronym = drawAcronym(ACRONYM_LENGTHS[round - 1]!, pack, rng)
-    s.theme = drawTheme(s.usedThemes, pack, rng)
+    const theme = drawTheme(s.usedThemes, pack, rng, universeId)
+    s.theme = theme.text
+    s.universe = theme.universe
     s.usedThemes.push(s.theme)
     s.submissions = {}
     s.phrases = []

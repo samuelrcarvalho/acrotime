@@ -28,7 +28,20 @@ export function drawAcronym(length: number, pack: LanguagePack, rng: Rng): strin
   return acronym
 }
 
-export function drawTheme(used: string[], pack: LanguagePack, rng: Rng): string {
-  const fresh = pack.themes.filter((t) => !used.includes(t))
-  return pick(fresh.length > 0 ? fresh : pack.themes, rng)
+export interface Theme {
+  text: string
+  /** Nome do universo; null em tema do dia a dia. */
+  universe: string | null
+}
+
+/** Com universeId, só temas dele. Sem, metade das vezes sai um tema do dia a dia e metade um de universo. */
+export function drawTheme(used: string[], pack: LanguagePack, rng: Rng, universeId: string | null = null): Theme {
+  const isNew = (t: string) => !used.includes(t)
+  const from = (themes: string[]) => pick(themes.some(isNew) ? themes.filter(isNew) : themes, rng)
+  let universe = pack.universes.find((u) => u.id === universeId)
+  if (!universe && pack.universes.length > 0 && rng() < 0.5) {
+    const unseen = pack.universes.filter((u) => u.themes.every(isNew))
+    universe = pick(unseen.length > 0 ? unseen : pack.universes, rng)
+  }
+  return universe ? { text: from(universe.themes), universe: universe.name } : { text: from(pack.themes), universe: null }
 }

@@ -36,6 +36,8 @@ export interface PublicState {
   terminaEm: number
   sigla: string
   tema: string
+  /** Nome do universo do tema; null em tema do dia a dia. */
+  universo: string | null
   jogadores: JogadorPublico[]
   podeEscrever: boolean
   suaFrase: string | null
@@ -54,7 +56,7 @@ export type ErrorCode = 'mensagem_invalida' | 'fora_de_fase' | 'nao_pode_escreve
 export type ServerMsg =
   | { tipo: 'estado'; agora: number; voceId: string; estado: PublicState }
   /** Repetida na mesma fase quando o término é antecipado. */
-  | { tipo: 'fase'; agora: number; fase: PhaseName; rodada: number; terminaEm: number; sigla: string; tema: string }
+  | { tipo: 'fase'; agora: number; fase: PhaseName; rodada: number; terminaEm: number; sigla: string; tema: string; universo: string | null }
   | { tipo: 'frase_aceita'; texto: string }
   | { tipo: 'frase_recusada'; motivo: PhraseError }
   | { tipo: 'voto_aceito'; fraseId: string }

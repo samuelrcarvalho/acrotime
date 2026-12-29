@@ -2,7 +2,7 @@ import { applyD1Migrations, evictDurableObject, reset, runDurableObjectAlarm, ru
 import { env } from 'cloudflare:workers'
 import { checkPhrase, getPack, type LanguagePack, type MatchState } from '@acrotime/game-core'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { connect, login, openSocket, ORIGIN, type TestSocket } from './helpers'
+import { call, connect, login, openSocket, ORIGIN, type TestSocket } from './helpers'
 
 const pack: LanguagePack = getPack('pt-BR')!
 
@@ -16,6 +16,8 @@ const roomOf = async (userId: string) => env.ROOM.get(env.ROOM.idFromName(await 
 type RoomStub = Awaited<ReturnType<typeof roomOf>>
 const stateOf = (room: RoomStub) =>
   runInDurableObject(room, async (_, ctx) => (await ctx.storage.get<{ state: MatchState }>('sala'))?.state ?? null)
+
+const humansOf = (s: MatchState | null) => s?.players.filter((p) => !p.isBot).map((p) => p.id)
 
 /** Frase válida para a sigla, com palavras do banco dos robôs. */
 const phraseFor = (acronym: string) => {
@@ -270,5 +272,45 @@ describe('porta de entrada', () => {
     expect(res.status).toBe(101)
     const state = await stateOf(await roomOf(userId))
     expect(state!.players.filter((p) => !p.isBot).map((p) => [p.id, p.nick])).toEqual([[userId, 'ana']])
+  })
+})
+
+describe('salas temáticas', () => {
+  const universe = pack.universes[0]!
+
+  test('quem escolhe uma sala temática joga só com temas dela', async () => {
+    const { cookie, userId } = await login('ana')
+    const socket = await connect(cookie, universe.id)
+    const { estado } = await socket.next('estado')
+    expect(estado.universo).toBe(universe.name)
+    expect(universe.themes).toContain(estado.tema)
+    const room = env.ROOM.get(env.ROOM.idFromName(await lobby().assign(userId, universe.id)))
+    const { usedThemes } = (await stateOf(room))!
+    expect(usedThemes).toEqual([estado.tema])
+    // Dormir e acordar não faz a sala esquecer o universo.
+    await evictDurableObject(room)
+    await until(room, socket, 'resultado')
+    const next = await until(room, socket, 'sorteio')
+    expect(next.universo).toBe(universe.name)
+    expect(universe.themes).toContain(next.tema)
+  })
+
+  test('sala desconhecida leva à geral', async () => {
+    const { cookie, userId } = await login('ana')
+    await connect(cookie, 'nao-existe')
+    expect(humansOf(await stateOf(await roomOf(userId)))).toEqual([userId])
+  })
+
+  test('a lista mostra a geral primeiro e quantas pessoas há em cada uma', async () => {
+    await connect((await login('ana')).cookie)
+    await connect((await login('bia')).cookie, universe.id)
+    await connect((await login('caio')).cookie, universe.id)
+    const salas = await (await call('GET', '/api/salas')).json<{ id: string; nome: string; jogando: number }[]>()
+    expect(salas.map((s) => s.id)).toEqual(['geral', ...pack.universes.map((u) => u.id)])
+    expect(salas.slice(0, 3)).toEqual([
+      { id: 'geral', nome: 'Sala geral', jogando: 1 },
+      { id: universe.id, nome: universe.name, jogando: 2 },
+      { id: pack.universes[1]!.id, nome: pack.universes[1]!.name, jogando: 0 },
+    ])
   })
 })

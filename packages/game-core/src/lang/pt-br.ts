@@ -1,3 +1,4 @@
+import { ptBRUniverses } from './pt-br-universes'
 import { ptBRWords } from './pt-br-words'
 import type { LanguagePack } from './types'
 
@@ -69,6 +70,7 @@ export const ptBR: LanguagePack = {
     'Como convencer alguém a lavar a louça',
     'O que está escondido embaixo da cama',
   ],
+  universes: ptBRUniverses,
   botWords: ptBRWords,
   botMolds: {
     4: [['s', 'a', 'v', 's'], ['s', 'v', 's', 'a']],

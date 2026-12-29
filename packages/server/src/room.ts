@@ -3,6 +3,7 @@ import {
   getPack, humanIds, MAX_HUMANS, nextWakeAt, parseClientMsg, step,
   type Effect, type GameEvent, type LanguagePack, type MatchState, type ServerMsg,
 } from '@acrotime/game-core'
+import { parseRoomName } from './lobby'
 
 export const CLOSE_REPLACED = 4001
 export const CLOSE_IDLE = 4002
@@ -101,7 +102,8 @@ export class Room extends DurableObject<Env> {
     const before = this.saved.state
     // Sala vazia só acorda para alguém entrar; um fechamento atrasado não muda nada.
     if (!before && event.type !== 'join') return
-    const { state, effects } = step(before, event, { now, rng: Math.random, pack: this.pack() })
+    const { universeId } = parseRoomName(this.saved.name)
+    const { state, effects } = step(before, event, { now, rng: Math.random, pack: this.pack(), universeId })
     this.saved.state = state
     if (JSON.stringify(state) !== JSON.stringify(before)) this.persist()
     for (const effect of effects) this.perform(effect)
@@ -109,8 +111,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private pack(): LanguagePack {
-    const code = this.saved.name.slice(0, this.saved.name.lastIndexOf(':'))
-    const pack = getPack(code)
+    const pack = getPack(parseRoomName(this.saved.name).lang)
     if (!pack) throw new Error(`idioma desconhecido na sala "${this.saved.name}"`)
     return pack
   }
@@ -150,7 +151,7 @@ export class Room extends DurableObject<Env> {
 
   private async report() {
     const { name, state } = this.saved
-    const lang = name.slice(0, name.lastIndexOf(':'))
+    const { lang } = parseRoomName(name)
     try {
       await this.env.LOBBY.get(this.env.LOBBY.idFromName(lang)).report(name, humanIds(state))
     } catch (error) {

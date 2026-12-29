@@ -28,6 +28,8 @@ export interface MatchState {
   fullEndsAt: number
   acronym: string
   theme: string
+  /** Nome do universo do tema; null em tema do dia a dia. */
+  universe: string | null
   usedThemes: string[]
   players: Player[]
   submissions: Record<string, { text: string; at: number }>
@@ -52,6 +54,8 @@ export interface Ctx {
   now: number
   rng: Rng
   pack: LanguagePack
+  /** Sala temática: id do universo. Ausente na sala geral. */
+  universeId?: string | null
 }
 
 export type Effect =
