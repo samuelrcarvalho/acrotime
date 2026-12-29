@@ -1,0 +1,289 @@
+import { botActionAt, botPhrase, botVote } from './bots'
+import {
+  ACRONYM_LENGTHS, DRAW_MS, EARLY_END_MS, MIN_PLAYERS, PODIUM_MS, RESULT_MS, TOTAL_ROUNDS, VOTE_MS, WRITE_MS,
+} from './config'
+import { drawAcronym, drawTheme, shuffle } from './draw'
+import { checkPhrase } from './phrase'
+import type { ErrorCode, ServerMsg } from './protocol'
+import { champions, scoreRound } from './score'
+import type { Ctx, Effect, GameEvent, MatchState, PhaseName, Player } from './types'
+import { anonymous, ownPhraseId, publicState, toJogador, toResultado } from './view'
+
+export interface StepResult {
+  state: MatchState | null
+  effects: Effect[]
+}
+
+/** Quando a sala precisa acordar para mandar um 'tick'. */
+export function nextWakeAt(state: MatchState | null): number | null {
+  return state ? state.phaseEndsAt : null
+}
+
+/** Aplica um evento. Não altera o estado recebido. */
+export function step(prev: MatchState | null, event: GameEvent, ctx: Ctx): StepResult {
+  const effects: Effect[] = []
+  if (!prev) {
+    if (event.type !== 'join') return { state: null, effects }
+    const m = new Match(emptyState(), ctx, effects)
+    m.start([newPlayer(event.playerId, event.nick, false, 1)])
+    m.sendState(event.playerId)
+    return { state: m.s, effects }
+  }
+  const m = new Match(structuredClone(prev), ctx, effects)
+  m.handle(event)
+  return { state: m.s, effects }
+}
+
+function emptyState(): MatchState {
+  return {
+    round: 0, phase: 'sorteio', phaseEndsAt: 0, acronym: '', theme: '', usedThemes: [], players: [],
+    submissions: {}, phrases: [], votes: {}, botPlan: {}, results: [], champions: [], paused: null,
+  }
+}
+
+function newPlayer(id: string, nick: string, isBot: boolean, writesFromRound: number): Player {
+  return {
+    id, nick, isBot, writesFromRound,
+    disconnectedAt: null, idleRounds: 0, score: 0, votesReceived: 0, roundsWon: 0,
+  }
+}
+
+/** Uma cópia do estado sendo alterada por um único evento. */
+class Match {
+  constructor(public s: MatchState, private ctx: Ctx, private effects: Effect[]) {}
+
+  handle(event: GameEvent) {
+    const phase = this.s.phase
+    const doneBefore = this.doneCount()
+    this.runBots(false)
+
+    if (event.type === 'join') this.join(event.playerId, event.nick)
+    if (event.type === 'submit') this.submit(event.playerId, event.text)
+    if (event.type === 'vote') this.vote(event.playerId, event.phraseId)
+    if (event.type === 'tick' && this.ctx.now >= this.s.phaseEndsAt) this.nextPhase()
+
+    if (this.s.phase !== phase) return
+    if (this.doneCount() !== doneBefore) this.sendProgress()
+    this.maybeEndEarly()
+  }
+
+  // --- mensagens ---
+
+  private send(to: string, msg: ServerMsg) {
+    this.effects.push({ type: 'send', to, msg })
+  }
+
+  private error(to: string, codigo: ErrorCode) {
+    this.send(to, { tipo: 'erro', codigo })
+  }
+
+  sendState(playerId: string) {
+    this.send(playerId, {
+      tipo: 'estado', agora: this.ctx.now, voceId: playerId, estado: publicState(this.s, playerId),
+    })
+  }
+
+  private sendPlayers() {
+    this.send('all', { tipo: 'jogadores', jogadores: this.s.players.map(toJogador) })
+  }
+
+  private sendPhase() {
+    const { phase, round, phaseEndsAt, acronym, theme } = this.s
+    this.send('all', {
+      tipo: 'fase', agora: this.ctx.now, fase: phase, rodada: round, terminaEm: phaseEndsAt, sigla: acronym, tema: theme,
+    })
+  }
+
+  private sendProgress() {
+    this.send('all', { tipo: 'progresso', feitos: this.doneCount(), total: this.actors().length })
+  }
+
+  // --- quem age em cada fase ---
+
+  private find(id: string): Player | undefined {
+    return this.s.players.find((p) => p.id === id)
+  }
+
+  private canWrite(p: Player): boolean {
+    return this.s.round >= p.writesFromRound
+  }
+
+  /** Quem pode agir na fase atual. */
+  private actors(): Player[] {
+    if (this.s.phase === 'escrita') return this.s.players.filter((p) => this.canWrite(p))
+    if (this.s.phase === 'votacao') return this.s.players
+    return []
+  }
+
+  private hasActed(p: Player): boolean {
+    return p.id in (this.s.phase === 'escrita' ? this.s.submissions : this.s.votes)
+  }
+
+  private doneCount(): number {
+    return this.actors().filter((p) => this.hasActed(p)).length
+  }
+
+  private maybeEndEarly() {
+    const waitingFor = this.actors().filter((p) => !p.isBot)
+    if (waitingFor.length === 0 || !waitingFor.every((p) => this.hasActed(p))) return
+    const end = this.ctx.now + EARLY_END_MS
+    if (end >= this.s.phaseEndsAt) return
+    this.s.phaseEndsAt = end
+    this.sendPhase()
+  }
+
+  // --- ações dos jogadores ---
+
+  private join(id: string, nick: string) {
+    if (!this.find(id)) {
+      const from = this.s.phase === 'sorteio' ? this.s.round : this.s.round + 1
+      this.s.players.push(newPlayer(id, nick, false, from))
+      this.sendPlayers()
+    }
+    this.sendState(id)
+  }
+
+  private submit(id: string, text: string) {
+    const player = this.find(id)
+    if (!player) return
+    if (this.s.phase !== 'escrita') return this.error(id, 'fora_de_fase')
+    if (!this.canWrite(player)) return this.error(id, 'nao_pode_escrever')
+    const check = checkPhrase(text, this.s.acronym, this.ctx.pack)
+    if (!check.ok) return this.send(id, { tipo: 'frase_recusada', motivo: check.reason })
+    this.s.submissions[id] = { text: check.text, at: this.ctx.now }
+    this.send(id, { tipo: 'frase_aceita', texto: check.text })
+  }
+
+  private vote(id: string, phraseId: string) {
+    if (!this.find(id)) return
+    if (this.s.phase !== 'votacao') return this.error(id, 'fora_de_fase')
+    const phrase = this.s.phrases.find((p) => p.id === phraseId)
+    if (!phrase || phrase.authorId === id) return this.error(id, 'voto_invalido')
+    this.s.votes[id] = phraseId
+    this.send(id, { tipo: 'voto_aceito', fraseId: phraseId })
+  }
+
+  // --- robôs ---
+
+  private planBots(durationMs: number) {
+    this.s.botPlan = {}
+    for (const p of this.s.players)
+      if (p.isBot) this.s.botPlan[p.id] = botActionAt(this.ctx.now, durationMs, this.ctx.rng)
+  }
+
+  /** Aplica as ações de robô cujo horário já passou, ou todas, ao fechar a fase. */
+  private runBots(all: boolean) {
+    const { rng, pack, now } = this.ctx
+    for (const [id, at] of Object.entries(this.s.botPlan)) {
+      if (!all && at > now) continue
+      delete this.s.botPlan[id]
+      if (this.s.phase === 'escrita')
+        this.s.submissions[id] = { text: botPhrase(this.s.acronym, pack, rng), at: Math.min(at, now) }
+      if (this.s.phase === 'votacao') {
+        const choice = botVote(this.s.phrases, id, rng)
+        if (choice) this.s.votes[id] = choice
+      }
+    }
+  }
+
+  /** Entre rodadas: robôs completam a sala e saem conforme entram pessoas. */
+  private adjustBots() {
+    const humans = this.s.players.filter((p) => !p.isBot)
+    const bots = this.s.players.filter((p) => p.isBot).slice(0, Math.max(0, MIN_PLAYERS - humans.length))
+    while (humans.length + bots.length < MIN_PLAYERS) {
+      const free = this.ctx.pack.botNames.filter((n) => !bots.some((b) => b.nick === n))
+      const nick = shuffle(free, this.ctx.rng)[0]!
+      bots.push(newPlayer(`robo:${nick}`, nick, true, this.s.round))
+    }
+    const changed = humans.length + bots.length !== this.s.players.length || bots.some((b) => !this.find(b.id))
+    this.s.players = [...humans, ...bots]
+    if (changed) this.sendPlayers()
+  }
+
+  // --- fases ---
+
+  start(humans: Player[]) {
+    this.s = { ...emptyState(), players: humans }
+    this.startRound(1)
+  }
+
+  private enter(phase: PhaseName, durationMs: number) {
+    this.s.phase = phase
+    this.s.phaseEndsAt = this.ctx.now + durationMs
+    this.sendPhase()
+  }
+
+  private nextPhase() {
+    this.runBots(true)
+    switch (this.s.phase) {
+      case 'sorteio': return this.startWriting()
+      case 'escrita': return this.startVoting()
+      case 'votacao': return this.showResults()
+      case 'resultado': return this.s.round < TOTAL_ROUNDS ? this.startRound(this.s.round + 1) : this.showPodium()
+      case 'podio': return this.restart()
+    }
+  }
+
+  private startRound(round: number) {
+    const { rng, pack } = this.ctx
+    const s = this.s
+    s.round = round
+    s.acronym = drawAcronym(ACRONYM_LENGTHS[round - 1]!, pack, rng)
+    s.theme = drawTheme(s.usedThemes, pack, rng)
+    s.usedThemes.push(s.theme)
+    s.submissions = {}
+    s.phrases = []
+    s.votes = {}
+    s.botPlan = {}
+    s.results = []
+    this.adjustBots()
+    this.enter('sorteio', DRAW_MS)
+  }
+
+  private startWriting() {
+    const duration = WRITE_MS[this.s.round - 1]!
+    this.enter('escrita', duration)
+    this.planBots(duration)
+  }
+
+  private startVoting() {
+    const { submissions } = this.s
+    this.s.phrases = shuffle(Object.entries(submissions), this.ctx.rng).map(([authorId, { text, at }], i) => ({
+      id: `f${i + 1}`, authorId, text, at,
+    }))
+    if (this.s.phrases.length < 2) return this.showResults()
+    this.enter('votacao', VOTE_MS)
+    this.planBots(VOTE_MS)
+    for (const p of this.s.players)
+      if (!p.isBot)
+        this.send(p.id, { tipo: 'votacao', frases: anonymous(this.s), suaFraseId: ownPhraseId(this.s, p.id) })
+  }
+
+  private showResults() {
+    this.s.results = scoreRound(this.s.phrases, this.s.votes)
+    for (const r of this.s.results) {
+      const author = this.find(r.authorId)
+      if (!author) continue
+      author.score += r.points
+      if (!r.annulled) author.votesReceived += r.votes
+      if (r.mostVoted) author.roundsWon++
+    }
+    this.enter('resultado', RESULT_MS)
+    this.send('all', {
+      tipo: 'resultado', frases: this.s.results.map(toResultado), jogadores: this.s.players.map(toJogador),
+    })
+  }
+
+  private showPodium() {
+    this.s.champions = champions(this.s.players)
+    this.enter('podio', PODIUM_MS)
+    this.send('all', { tipo: 'podio', campeoes: this.s.champions, jogadores: this.s.players.map(toJogador) })
+  }
+
+  /** Nova partida com as mesmas pessoas e tudo zerado. */
+  private restart() {
+    const humans = this.s.players.filter((p) => !p.isBot)
+    this.start(humans.map((p) => ({ ...newPlayer(p.id, p.nick, false, 1), disconnectedAt: p.disconnectedAt })))
+    this.sendPlayers()
+  }
+}

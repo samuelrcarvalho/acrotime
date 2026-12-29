@@ -1,0 +1,57 @@
+import type { Rng } from './draw'
+import type { LanguagePack } from './lang/types'
+import type { ServerMsg } from './protocol'
+import type { Phrase, PhraseResult } from './score'
+
+export type PhaseName = 'sorteio' | 'escrita' | 'votacao' | 'resultado' | 'podio'
+
+export interface Player {
+  id: string
+  nick: string
+  isBot: boolean
+  /** null = conectado; robô é sempre null. */
+  disconnectedAt: number | null
+  /** Primeira rodada em que pode escrever. */
+  writesFromRound: number
+  idleRounds: number
+  score: number
+  votesReceived: number
+  roundsWon: number
+}
+
+/** Estado completo da partida. Só dados serializáveis em JSON. */
+export interface MatchState {
+  round: number
+  phase: PhaseName
+  phaseEndsAt: number
+  acronym: string
+  theme: string
+  usedThemes: string[]
+  players: Player[]
+  submissions: Record<string, { text: string; at: number }>
+  /** Já embaralhadas; os ids não revelam o autor. */
+  phrases: Phrase[]
+  votes: Record<string, string>
+  /** Horário em que cada robô age na fase atual. */
+  botPlan: Record<string, number>
+  results: PhraseResult[]
+  champions: string[]
+  paused: { at: number; remainingMs: number } | null
+}
+
+export type GameEvent =
+  | { type: 'join'; playerId: string; nick: string }
+  | { type: 'disconnect'; playerId: string }
+  | { type: 'submit'; playerId: string; text: string }
+  | { type: 'vote'; playerId: string; phraseId: string }
+  | { type: 'tick' }
+
+export interface Ctx {
+  now: number
+  rng: Rng
+  pack: LanguagePack
+}
+
+export type Effect =
+  | { type: 'send'; to: 'all' | string; msg: ServerMsg }
+  | { type: 'kick'; playerId: string; reason: 'inativo' }
