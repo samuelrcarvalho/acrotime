@@ -98,10 +98,10 @@ export const LEITURAS: Record<string, Leitura> = {
 <p>Usamos o endereço IP para limitar entradas em excesso. O jogo não o grava junto com o seu nome. A Cloudflare, que hospeda o site, recebe o endereço de quem acessa e mantém registros técnicos por um período próprio.</p>
 <h2>Outras empresas</h2>
 <ul>
-<li><strong>Cloudflare:</strong> hospeda o site, o jogo e os dados, que podem ficar em servidores fora do Brasil.</li>
+<li><strong>Cloudflare:</strong> hospeda o site, o jogo e os dados, que podem ficar em servidores fora do Brasil. Também usamos o Web Analytics da Cloudflare para contar visitas: ele registra dados como página aberta, site de origem, país e tipo de navegador.</li>
 <li><strong>Google Fonts:</strong> fornece as letras do site e recebe o seu endereço IP quando a página carrega.</li>
 </ul>
-<p>Hoje não há propaganda nem rastreamento de visitas, e não vendemos dados. Se isso mudar, esta página muda antes.</p>
+<p>Hoje não há propaganda, e não vendemos dados. Se isso mudar, esta página muda antes.</p>
 <h2>Seus direitos</h2>
 <p>Você pode pedir para ver, corrigir ou apagar os seus dados pelo contato acima. O nome e o código ficam guardados até você pedir para apagar. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
 <h2>Crianças e adolescentes</h2>
