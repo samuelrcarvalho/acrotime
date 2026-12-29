@@ -1,8 +1,14 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "acrotime",
+  "account_id": "8e3b771f92973d0690e06093442e2db8",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
+  // Só o endereço oficial: sem cópia em workers.dev.
+  "routes": [{ "pattern": "acrotime.tomzin.com.br", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "durable_objects": {
     "bindings": [
@@ -12,7 +18,6 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby", "Room"] }],
   "d1_databases": [
-    // "local" vale só para desenvolvimento; a publicação troca pelo id real.
-    { "binding": "DB", "database_name": "acrotime", "database_id": "local", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "acrotime", "database_id": "d473ceab-dd7e-4698-854f-083983fa1396", "migrations_dir": "migrations" }
   ]
 }

@@ -91,6 +91,8 @@ async function showLogin() {
         proceed(await res.json())
       }),
     )
+  if (!config.googleClientId && !config.loginDev)
+    entrar.prepend(h('p', { className: 'recado' }, 'O jogo abre em breve: falta ligar a entrada com Google.'))
   if (config.googleClientId) {
     const script = h('script', { src: 'https://accounts.google.com/gsi/client', async: true })
     script.onload = () => {
