@@ -3,11 +3,16 @@ import { MAX_HUMANS } from '@acrotime/game-core'
 
 type Rooms = Record<string, string[]>
 
-/** Nome da sala: "idioma:código" na geral, "idioma:universo:código" nas temáticas. */
-export function parseRoomName(name: string): { lang: string; universeId: string | null } {
-  const [lang, universeId] = name.slice(0, name.lastIndexOf(':')).split(':')
-  return { lang: lang!, universeId: universeId ?? null }
+/** Nome da sala: "idioma:código" na geral, "idioma:universo:código" nas temáticas. Na de amigos, o código começa com ~. */
+export function parseRoomName(name: string): { lang: string; universeId: string | null; amigos: boolean } {
+  const fim = name.lastIndexOf(':')
+  const [lang, universeId] = name.slice(0, fim).split(':')
+  return { lang: lang!, universeId: universeId ?? null, amigos: name[fim + 1] === '~' }
 }
+
+/** Quem tem o mesmo link chega à mesma sala, sem passar pela Recepção. */
+export const nomeDaSalaDeAmigos = (lang: string, universeId: string | null, grupo: string) =>
+  [lang, universeId, `~${grupo}`].filter(Boolean).join(':')
 
 /** Recepção: uma por idioma. Sabe quem está em cada sala e indica para onde ir. */
 export class Lobby extends DurableObject<Env> {
@@ -23,7 +28,10 @@ export class Lobby extends DurableObject<Env> {
   /** Reserva o lugar na hora, para entradas simultâneas caírem na mesma sala. */
   async assign(userId: string, universeId: string | null = null): Promise<string> {
     // Quem trocou de sala ainda tem lugar guardado na antiga, então só valem as salas do universo pedido.
-    const rooms = Object.entries(this.rooms).filter(([name]) => parseRoomName(name).universeId === universeId)
+    const rooms = Object.entries(this.rooms).filter(([name]) => {
+      const sala = parseRoomName(name)
+      return sala.universeId === universeId && !sala.amigos
+    })
     const current = rooms.find(([, ids]) => ids.includes(userId))
     if (current) return current[0]
     const open = rooms
@@ -47,11 +55,13 @@ export class Lobby extends DurableObject<Env> {
     return Object.entries(this.rooms).filter(([, ids]) => ids.includes(userId)).map(([name]) => name)
   }
 
-  /** Pessoas em cada universo; a sala geral é a chave vazia. */
+  /** Pessoas nas salas abertas de cada universo; a sala geral é a chave vazia. */
   async counts(): Promise<Record<string, number>> {
     const totals: Record<string, number> = {}
     for (const [name, ids] of Object.entries(this.rooms)) {
-      const key = parseRoomName(name).universeId ?? ''
+      const { universeId, amigos } = parseRoomName(name)
+      if (amigos) continue
+      const key = universeId ?? ''
       totals[key] = (totals[key] ?? 0) + ids.length
     }
     return totals

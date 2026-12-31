@@ -31,7 +31,7 @@ nome, visual ou conteúdo de jogos existentes.
 - Páginas, site e visual final. [decidido] Existe só um cliente web mínimo, sem
   acabamento, para conseguir jogar e testar. [proposta]
 - Apps nativos e o conteúdo do pacote em inglês (a estrutura fica pronta).
-- Salas privadas, convites, chat, robôs com IA, denúncia de jogadores, pagamentos.
+- Salas privadas (feitas depois, §4.1), chat, robôs com IA, denúncia de jogadores, pagamentos.
 
 **Anti-objetivos (seria fracasso mesmo funcionando)**
 - Sala rodando e gastando sem nenhum humano dentro.
@@ -147,6 +147,12 @@ nome, visual ou conteúdo de jogos existentes.
   60 s (ver 3.6) e depois descarta a partida. Quando um humano entra numa sala sem
   partida, começa uma nova na rodada 1, já com robôs. [proposta, apresentada e
   não contestada]
+
+- Sala de amigos [decidido]: o link `/jogar?sala=<assunto>&grupo=<código>` é o convite. O código tem 10 caracteres
+  sorteados no aparelho, não vence e leva sempre à mesma sala (`idioma:universo:~código`), fora do sorteio da Recepção
+  e da contagem de "jogando". Mesmas regras e robôs. Cheia, fecha com o código 4005; convite estragado é recusado.
+- Contagem [decidido]: cada partida terminada soma em `contagem`, por dia: total, com 2 ou mais pessoas e, dessas,
+  entre amigos. Só números; aparece em `/admin`.
 
 ### 4.2 Robôs [decidido: só fazem número; o resto é proposta]
 

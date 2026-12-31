@@ -1,6 +1,7 @@
 // Telas do AcroTime. Texto de jogador entra sempre como nó de texto (ver dom.js).
 
 import { confete, h, rabisco, rosto, simbolo, sino } from './dom.js'
+import { caminhoDoGrupo, convidar, grupoValido, novoGrupo } from './convite.js'
 import { criarConversa } from './conversa.js'
 import { lerFrase } from './sigla.js'
 import { mudarSom, somLigado, tocar } from './som.js'
@@ -44,6 +45,9 @@ const api = (method, path, body) =>
 // --- entrada ---
 
 async function start() {
+  if (grupo !== null && !grupoValido(grupo)) {
+    return mostrar(logo(), h('p', {}, 'Este convite está incompleto. Peça o link de novo a quem convidou você.'), h('a', { href: '/jogar' }, 'Jogar em uma sala aberta'))
+  }
   const res = await api('GET', '/api/eu')
   if (!res.ok) return showLogin()
   proceed(await res.json())
@@ -52,7 +56,7 @@ async function start() {
 const BLOQUEADO = 'Seu acesso foi bloqueado por desrespeitar as regras do chat.'
 const proceed = (user) => (user.bloqueado ? showBlocked() : user.apelido === null ? showNick() : play())
 
-function textForm(label, button, onSubmit, extra) {
+function textForm(label, button, onSubmit, extra, amigos = false) {
   const input = h('input', { 'aria-label': label, placeholder: label, required: true, maxLength: 40 })
   const error = h('p', { role: 'alert' })
   return h(
@@ -60,12 +64,14 @@ function textForm(label, button, onSubmit, extra) {
     {
       onsubmit: async (e) => {
         e.preventDefault()
-        error.textContent = (await onSubmit(input.value)) ?? ''
+        error.textContent = (await onSubmit(input.value, e.submitter?.name === 'amigos')) ?? ''
       },
     },
-    h('section', {}, input, extra, h('button', { className: 'principal' }, button), error),
+    h('section', {}, input, extra, h('div', { className: 'botoes' }, h('button', { className: 'principal' }, button), amigos && botaoAmigos()), error),
   )
 }
+
+const botaoAmigos = () => h('button', { className: 'secundario', name: 'amigos' }, 'Jogar com amigos')
 
 const bilhetes = (sigla, classe = '') =>
   h('div', { className: `bilhetes ${classe}`, role: 'img', 'aria-label': `Sigla ${[...sigla].join(' ')}` },
@@ -86,8 +92,12 @@ try {
   sala = localStorage.getItem('sala') ?? sala
 } catch {}
 /** Vindo da página de uma sala, ela já chega escolhida. O endereço volta ao normal para recarregar não desfazer uma troca. */
-const pedida = new URLSearchParams(location.search).get('sala')
-if (pedida) {
+const busca = new URLSearchParams(location.search)
+const pedida = busca.get('sala')
+/** Código da sala de amigos, ou null numa sala aberta. Fica no endereço, para recarregar voltar ao mesmo lugar. */
+let grupo = busca.get('grupo')
+if (grupo !== null) sala = pedida ?? 'geral'
+else if (pedida) {
   escolher(pedida)
   history.replaceState(null, '', location.pathname)
 }
@@ -96,6 +106,42 @@ function escolher(id) {
   try {
     localStorage.setItem('sala', id)
   } catch {}
+}
+
+const convite = () => new URL(caminhoDoGrupo(sala, grupo), location.origin).href
+
+function botaoConvidar(texto, className = '') {
+  const botao = h('button', { type: 'button', className, onclick: async () => {
+    if (!(await convidar(convite()))) return
+    botao.textContent = 'Link copiado!'
+    setTimeout(() => { botao.textContent = texto }, 2_500)
+  } }, texto)
+  return botao
+}
+
+/** Entra na sala aberta escolhida, ou cria uma de amigos com o mesmo assunto e mostra o convite antes. */
+function jogarEm(comAmigos) {
+  grupo = comAmigos ? novoGrupo() : null
+  history.replaceState(null, '', comAmigos ? caminhoDoGrupo(sala, grupo) : '/jogar')
+  if (!comAmigos) return play()
+  mostrar(
+    logo(),
+    h('h2', {}, 'Sua sala está pronta'),
+    h('p', {}, 'Mande o link para seus amigos. Só entra quem tiver o link, e ele não vence: dá para usar de novo outro dia.'),
+    botaoConvidar('Convidar', 'principal'),
+    h('input', { readOnly: true, value: convite(), 'aria-label': 'Link do convite', onfocus: (e) => e.target.select() }),
+    h('button', { type: 'button', className: 'secundario', onclick: play }, 'Entrar na sala'),
+  )
+}
+
+/** Para quem chegou por um link e ainda não tem nome. */
+function chamado() {
+  const texto = h('p', { className: 'convite' }, 'Você recebeu um convite para jogar com amigos.')
+  api('GET', '/api/salas').then(async (res) => {
+    const nome = res.ok && (await res.json()).find((s) => s.id === sala)?.nome
+    if (nome) texto.append(` Assunto: ${nome}.`)
+  }).catch(() => {})
+  return texto
 }
 
 /** Lista de salas para escolher. Sem resposta do servidor, a pessoa joga assim mesmo, na sala que já valia. */
@@ -156,12 +202,13 @@ function showLogin() {
     h('div', { className: 'apresenta' }, logo(), h('p', { className: 'chamada' }, 'Crie uma frase com as iniciais de cada letra e com o tema escolhido. Vote na melhor.'),
     exemplo()),
     h('div', { className: 'entrar' },
-      textForm('Seu nome', 'Jogar', async (apelido) => {
+      grupo !== null && chamado(),
+      textForm('Seu nome', 'Jogar', async (apelido, comAmigos) => {
         const res = await api('POST', '/auth/anonimo', { apelido, email: email.value })
-        if (res.ok) return play()
+        if (res.ok) return grupo === null ? jogarEm(comAmigos) : play()
         if (res.status === 429) return CHEIO
         return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível entrar. Tente de novo.'
-      }, h('div', { className: 'cadastro' }, email, salas())),
+      }, h('div', { className: 'cadastro' }, email, grupo === null && salas()), grupo === null),
       comGoogle('Para usar o mesmo nome em outro aparelho:'), rodape()),
   )
 }
@@ -224,7 +271,8 @@ function play() {
 }
 
 function connect() {
-  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?sala=${encodeURIComponent(sala)}`)
+  const destino = new URLSearchParams(grupo === null ? { sala } : { sala, grupo })
+  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?${destino}`)
   ws = socket
   socket.onmessage = (e) => ws === socket && receive(JSON.parse(e.data))
   socket.onclose = async (e) => {
@@ -233,6 +281,7 @@ function connect() {
     if (e.code === 4001) return showStopped('O jogo foi aberto em outra aba ou aparelho.')
     if (e.code === 4003) return showBlocked()
     if (e.code === 4002) return showStopped('Você saiu da sala por ficar parado.')
+    if (e.code === 4005) return showFull()
     const wait = Math.min(8, 2 ** failures++)
     mostrar(logo(), h('p', { role: 'status' }, 'Conexão perdida. Tentando voltar...'))
     // Se a sessão acabou, insistir não adianta: volta para o login.
@@ -244,6 +293,12 @@ function connect() {
 }
 
 const showBlocked = () => mostrar(logo(), h('p', {}, BLOQUEADO), h('a', { href: '/regras-do-chat' }, 'Ver as regras do chat'))
+
+const showFull = () => mostrar(
+  logo(),
+  h('p', {}, 'Esta sala está cheia: cabem 8 pessoas.'),
+  h('button', { className: 'principal', onclick: play }, 'Tentar de novo'),
+  h('button', { className: 'secundario', onclick: () => jogarEm(false) }, 'Jogar em uma sala aberta'))
 
 function showStopped(text) {
   mostrar(logo(), h('p', {}, text), h('button', { className: 'principal', onclick: play }, 'Voltar ao jogo'))
@@ -299,10 +354,11 @@ function trocarSala() {
   largar()
   mostrar(
     logo(),
-    h('form', { onsubmit: (e) => { e.preventDefault(); play() } },
+    h('form', { onsubmit: (e) => { e.preventDefault(); jogarEm(e.submitter?.name === 'amigos') } },
       h('section', {},
         salas(),
         h('button', { className: 'principal' }, 'Jogar'),
+        botaoAmigos(),
         h('p', { className: 'fraco' }, 'Seu lugar na partida que você deixou fica guardado por 1 minuto.'))),
   )
 }
@@ -584,6 +640,9 @@ function drawPlayers() {
           h('span', { className: 'pts' }, h('b', {}, String(j.pontos)), h('span', { className: 'unidade' }, ' pts')))))),
     conversa.botao,
     h('div', { className: 'trocar' },
+      grupo === null
+        ? h('button', { type: 'button', onclick: trocarSala }, 'Jogar com amigos')
+        : botaoConvidar('Convidar', 'convidar'),
       h('button', { type: 'button', onclick: trocarSala }, 'Trocar de sala'),
       h('button', { type: 'button', onclick: minhaConta }, 'Minha conta')),
   )

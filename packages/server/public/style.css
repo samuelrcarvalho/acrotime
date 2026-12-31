@@ -25,6 +25,9 @@ input:focus, textarea:focus { border-style: solid; outline: 0; box-shadow: 0 0 0
   font: 1.333rem/1 var(--titulo); border-radius: 10px 16px 9px 18px; transition: transform 0.1s;
 }
 .principal:active { transform: translateY(2px); }
+.secundario { min-height: 50px; border: 2px solid var(--tinta); border-radius: 12px 9px 15px 10px; background: #fff; }
+.botoes { display: grid; gap: 10px; }
+.convite { padding: 10px 14px; background: var(--bilhete); border-radius: 3px; }
 .principal:disabled { background: #e3e8f3; color: #475070; box-shadow: none; cursor: default; }
 form { display: grid; gap: 10px; }
 [role='alert'], #aviso { min-height: 28px; }
@@ -213,8 +216,9 @@ legend { padding: 0 0 6px; }
 .conta button { width: auto; min-height: 44px; padding: 0 12px; border: 0; background: none; text-decoration: underline; }
 
 /* trocar de sala ou abrir a conta: no celular só quando ninguém está escrevendo ou votando, para não tomar altura */
-.trocar { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
-.trocar button { width: auto; min-height: 32px; padding: 0 12px; border: 0; background: none; font-size: 0.9rem; text-decoration: underline; }
+.trocar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; }
+.trocar button { width: auto; min-height: 32px; padding: 0 8px; border: 0; background: none; font-size: 0.9rem; text-decoration: underline; }
+.trocar .convidar { padding-inline: 14px; border-radius: 9px 14px 8px 15px; background: var(--amarelo); color: #111; text-decoration: none; }
 main:not([data-fase='resultado'], [data-fase='podio'], .enviou) .trocar { display: none; }
 
 /* entrada no celular: sem o exemplo, para as salas caberem, e com o botão sempre à mão */
@@ -222,7 +226,8 @@ main:not([data-fase='resultado'], [data-fase='podio'], .enviou) .trocar { displa
   main:not([data-fase]) { padding-block: 20px; }
   .exemplo { display: none; }
   .unidade { display: none; }
-  .entrar .principal { position: sticky; bottom: 12px; }
+  .entrar .botoes { position: sticky; bottom: 0; grid-auto-flow: column; grid-auto-columns: 1fr; padding-block: 8px 12px; background: var(--papel); }
+  .entrar .secundario { padding: 0 4px; }
 }
 
 /* celular baixo */

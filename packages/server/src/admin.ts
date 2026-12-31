@@ -1,6 +1,7 @@
 import { jwtVerify, SignJWT, type JWTVerifyGetKey } from 'jose'
 import { googleClaims, googleKeys, isUsableSecret } from './auth'
 import { lerSemCache, salvarSala } from './catalogo'
+import { lerMovimento } from './contagem'
 import { arquivar, bloqueados, bloquear, denunciasAbertas, desbloquear } from './moderacao'
 
 const COOKIE = 'admin'
@@ -87,8 +88,8 @@ export async function adminApi(req: Request, env: Env, overLimit: () => Promise<
   const agora = Date.now()
   switch (route) {
     case 'GET painel': {
-      const [denuncias, bloqueios, salas] = await Promise.all([denunciasAbertas(env.DB), bloqueados(env.DB), lerSemCache(env.DB)])
-      return json({ email, denuncias, bloqueios, salas })
+      const [denuncias, bloqueios, salas, movimento] = await Promise.all([denunciasAbertas(env.DB), bloqueados(env.DB), lerSemCache(env.DB), lerMovimento(env.DB)])
+      return json({ email, denuncias, bloqueios, salas, movimento })
     }
     case 'POST denuncias': {
       if (typeof body.id !== 'string' || (body.acao !== 'arquivar' && body.acao !== 'bloquear')) return empty(400)

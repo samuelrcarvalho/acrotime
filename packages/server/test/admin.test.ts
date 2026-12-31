@@ -286,3 +286,12 @@ test('a página de administração é servida e escrita de outro site é recusad
   const { headers } = await entrar()
   expect((await call('PUT', '/api/admin/salas', { headers: { ...headers, origin: 'https://mal.example' }, body: nova })).status).toBe(403)
 })
+
+test('o painel mostra o movimento dos últimos dias, do mais novo para o mais antigo', async () => {
+  const { headers } = await entrar()
+  await env.DB.exec("INSERT INTO contagem VALUES ('2026-12-30', 5, 2, 1), ('2026-12-31', 9, 4, 3)")
+  expect((await painel(headers)).movimento.slice(0, 2)).toEqual([
+    { dia: '2026-12-31', partidas: 9, acompanhadas: 4, entreAmigos: 3 },
+    { dia: '2026-12-30', partidas: 5, acompanhadas: 2, entreAmigos: 1 },
+  ])
+})

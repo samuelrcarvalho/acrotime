@@ -4,6 +4,7 @@ import {
   type Effect, type GameEvent, type LanguagePack, type ClientMsg, type MatchState, type MensagemConversa, type ServerMsg,
 } from '@acrotime/game-core'
 import { GERAL, lerCatalogo, pacoteDe } from './catalogo'
+import { contarPartida } from './contagem'
 import { parseRoomName } from './lobby'
 import { guardarDenuncia, quaisBloqueados } from './moderacao'
 import { versoesDe } from './users'
@@ -13,6 +14,8 @@ export const CLOSE_IDLE = 4002
 export const CLOSE_BLOCKED = 4003
 /** Saiu, apagou a conta ou trocou de conta em outra aba. */
 export const CLOSE_SIGNED_OUT = 4004
+/** A sala de amigos está cheia. */
+export const CLOSE_FULL = 4005
 
 /** Mensagens que cada pessoa pode mandar de uma vez, e em quanto tempo recupera cada uma. */
 const BURST = 20
@@ -196,12 +199,15 @@ export class Room extends DurableObject<Env> {
     const before = this.saved.state
     // Sala vazia só acorda para alguém entrar; um fechamento atrasado não muda nada.
     if (!before && event.type !== 'join') return
-    const { universeId } = parseRoomName(this.saved.name)
+    const { universeId, amigos } = parseRoomName(this.saved.name)
     const { state, effects } = step(before, event, { now, rng: Math.random, pack: this.currentPack(), universeId })
     this.saved.state = state
     if (JSON.stringify(state) !== JSON.stringify(before)) this.persist()
     for (const effect of effects) this.perform(effect)
     if (humanIds(before).join() !== humanIds(state).join()) await this.report()
+    if (state?.phase === 'podio' && before?.phase !== 'podio') {
+      await contarPartida(this.env.DB, state, amigos, now).catch((error) => console.error('falha ao contar a partida', error))
+    }
   }
 
   /** Sala que acordou com uma mensagem ainda não leu o catálogo: até a próxima fase, vale o que veio com o jogo. */

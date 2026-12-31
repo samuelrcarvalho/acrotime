@@ -393,3 +393,85 @@ describe('conversa', () => {
     expect(await runInDurableObject(a.room, (room) => (room as unknown as { saved: { chat: unknown[] } }).saved.chat)).toEqual([])
   })
 })
+
+describe('sala de amigos', () => {
+  const GRUPO = 'abcdefgh23'
+  const sala = (nome: string) => env.ROOM.get(env.ROOM.idFromName(nome))
+  const entrarCom = async (nome: string, busca: string) => {
+    const { cookie, userId } = await login(nome)
+    const socket = await connect(cookie, busca)
+    return { cookie, userId, socket, hello: await socket.next('estado') }
+  }
+  const nomes = (hello: { estado: { jogadores: { robo: boolean; apelido: string }[] } }) =>
+    hello.estado.jogadores.filter((j) => !j.robo).map((j) => j.apelido)
+
+  test('o mesmo link junta as pessoas; outro link, outro assunto ou nenhum link, não', async () => {
+    await entrarCom('ana', `cinema&grupo=${GRUPO}`)
+    expect(nomes((await entrarCom('bia', `cinema&grupo=${GRUPO}`)).hello)).toEqual(['ana', 'bia'])
+    expect(nomes((await entrarCom('caio', 'cinema&grupo=zzzzzzzz99')).hello)).toEqual(['caio'])
+    expect(nomes((await entrarCom('davi', 'cinema')).hello)).toEqual(['davi'])
+    expect(nomes((await entrarCom('eva', `geral&grupo=${GRUPO}`)).hello)).toEqual(['eva'])
+    const estado = await stateOf(sala(`pt-BR:cinema:~${GRUPO}`))
+    expect(pack.universes.find((u) => u.id === 'cinema')!.themes).toContain(estado!.theme)
+  })
+
+  test('link estragado é recusado, em vez de levar a uma sala aberta', async () => {
+    const { cookie } = await login('ana')
+    for (const grupo of ['', 'curto', 'ABCDEFGH23', 'abcdefgh234', 'abc:efgh23']) {
+      expect((await openSocket({ cookie }, `cinema&grupo=${grupo}`)).status, grupo).toBe(400)
+    }
+  })
+
+  test('cheia, avisa quem chegou por último, e quem já está nela pode voltar', async () => {
+    const todos = []
+    for (let i = 0; i < 8; i++) todos.push(await entrarCom(`amigo${i}`, `geral&grupo=${GRUPO}`))
+    const { cookie } = await login('atrasado')
+    expect(await (await connect(cookie, `geral&grupo=${GRUPO}`)).closed).toBe(4005)
+    expect(nomes((await entrarCom('amigo3', `geral&grupo=${GRUPO}`)).hello)).toHaveLength(8)
+  })
+
+  test('quem cai volta para a mesma sala, e sair da conta fecha o jogo', async () => {
+    const ana = await entrarCom('ana', `geral&grupo=${GRUPO}`)
+    await entrarCom('bia', `geral&grupo=${GRUPO}`)
+    ana.socket.close()
+    const volta = await connect(ana.cookie, `geral&grupo=${GRUPO}`)
+    expect(nomes(await volta.next('estado'))).toEqual(['ana', 'bia'])
+    await call('POST', '/auth/sair', { headers: { cookie: ana.cookie } })
+    expect(await volta.closed).toBe(4004)
+  })
+})
+
+describe('contagem de partidas', () => {
+  const contagem = async () => (await env.DB.prepare('SELECT partidas, acompanhadas, entre_amigos FROM contagem').all()).results
+  /** Leva a partida ao fim da última rodada e termina. */
+  const terminar = async (room: RoomStub) => {
+    await runInDurableObject(room, async (instance) => {
+      const { state } = (instance as unknown as { saved: { state: MatchState } }).saved
+      state.round = 6
+      state.phase = 'resultado'
+      for (const p of state.players) p.idleRounds = 0
+    })
+    await runDurableObjectAlarm(room)
+    expect((await stateOf(room))!.phase).toBe('podio')
+  }
+
+  test('separa quem jogou só com robôs, com gente e entre amigos', async () => {
+    const ana = await enter('ana')
+    await terminar(ana.room)
+    expect(await contagem()).toEqual([{ partidas: 1, acompanhadas: 0, entre_amigos: 0 }])
+    await enter('bia')
+    await terminar(ana.room)
+    for (const nome of ['caio', 'davi']) await connect((await login(nome)).cookie, 'geral&grupo=abcdefgh23')
+    await terminar(env.ROOM.get(env.ROOM.idFromName('pt-BR:~abcdefgh23')))
+    expect(await contagem()).toEqual([{ partidas: 3, acompanhadas: 2, entre_amigos: 1 }])
+  })
+
+  test('sem o banco, a partida termina do mesmo jeito', async () => {
+    const ana = await enter('ana')
+    await env.DB.exec('DROP TABLE contagem')
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await terminar(ana.room)
+    expect(erro).toHaveBeenCalled()
+    erro.mockRestore()
+  })
+})

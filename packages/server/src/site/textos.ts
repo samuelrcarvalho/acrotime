@@ -11,7 +11,7 @@ const RESPONSAVEL: string | null = 'Samuel Carvalho'
 const CONTATO: string | null = 'acrotime@tomzin.com.br'
 export const RASCUNHO = RESPONSAVEL === null || CONTATO === null
 
-const ATUALIZADO = '29 de dezembro de 2026'
+const ATUALIZADO = '31 de dezembro de 2026'
 const responsavel = RESPONSAVEL ?? '[nome do responsável a definir]'
 const contato = CONTATO ?? '[e-mail de contato a definir]'
 const s = (ms: number) => ms / 1000
@@ -55,6 +55,8 @@ export const LEITURAS: Record<string, Leitura> = {
 </ul>
 <h2>As salas e os robôs</h2>
 <p>Cabem até ${MAX_HUMANS} pessoas por sala. Quando há menos de ${MIN_PLAYERS} jogadores, robôs completam, sempre marcados como robôs. Eles escrevem, votam e pontuam, mas nunca são campeões. Se a sua conexão cair, o lugar fica guardado por ${s(GRACE_MS)} segundos.</p>
+<h2>Jogar com amigos</h2>
+<p>Escolha o assunto, toque em “Jogar com amigos” e mande o link. Só entra quem tiver o link, que não vence. A partida é igual à das salas abertas.</p>
 <a class="principal" href="/jogar">Jogar agora</a>`,
   },
   '/regras-do-chat': {
@@ -95,6 +97,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <li><strong>A última sala escolhida</strong>, só no seu aparelho.</li>
 <li><strong>Frases, votos e mensagens</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia, a não ser que alguém denuncie.</li>
 <li><strong>Denúncias</strong>: o motivo, o código de quem denunciou, o nome e o código de quem foi denunciado e as últimas mensagens da sala, com o nome de quem escreveu. Só a nossa equipe vê, e apagamos tudo depois de 90 dias.</li>
+<li><strong>Quantas partidas terminam por dia</strong>, só em números, sem nada sobre quem jogou.</li>
 <li><strong>Bloqueios</strong>: o nome e o código de quem foi impedido de jogar, enquanto o bloqueio valer.</li>
 </ul>
 <p>Os outros jogadores da sala veem o seu nome, as suas frases e as suas mensagens. Não escreva ali nada que queira manter em segredo.</p>

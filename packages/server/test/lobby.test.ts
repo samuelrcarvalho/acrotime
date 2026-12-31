@@ -66,3 +66,16 @@ test('conta quem está em cada universo', async () => {
   await l.report('xx-7:bruxos:r3', people(3, 'y'))
   expect(await l.counts()).toEqual({ '': 10, bruxos: 3 })
 })
+
+test('sala de amigos nunca recebe quem não tem o link nem aparece na contagem', async () => {
+  const l = lobby('xx-8')
+  await l.report('xx-8:~abcdefgh23', ['a', 'b'])
+  await l.report('xx-8:bruxos:~abcdefgh23', ['c'])
+  expect(await l.assign('estranho')).not.toContain('~')
+  expect(await l.assign('estranho', 'bruxos')).not.toContain('~')
+  // Nem quem já está nela, se pedir uma sala aberta.
+  expect(await l.assign('a')).not.toContain('~')
+  expect(await l.counts()).toEqual({ '': 2, bruxos: 1 })
+  // Mas a Recepção sabe onde a pessoa está, para poder tirá-la.
+  expect(await l.roomsOf('b')).toEqual(['xx-8:~abcdefgh23'])
+})

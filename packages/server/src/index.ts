@@ -4,6 +4,8 @@ import { adminApi } from './admin'
 import { GERAL, lerCatalogo } from './catalogo'
 import { apagarDenunciasAntigas, estaBloqueado } from './moderacao'
 import { sitePage } from './site'
+import { nomeDaSalaDeAmigos } from './lobby'
+import { CLOSE_FULL } from './room'
 import { simboloDe } from './site/salas'
 import {
   apagarContasVazias, apagarUsuario, cancelarSessoes, createGuest, entrarComGoogle, getUser, lerConta, lerEmail, setNick, type User,
@@ -134,25 +136,38 @@ async function listRooms(env: Env): Promise<Response> {
     salas.filter((s) => s.ativa).map((s) => ({ id: s.id, nome: s.nome, simbolo: simboloDe(s.id), jogando: counts[s.id === GERAL ? '' : s.id] ?? 0 })))
 }
 
-/** Leva a pessoa a uma sala. Se a sala indicada encheu, a Recepção já foi corrigida e indica outra. */
+/** O navegador não mostra ao jogo o motivo de uma conexão recusada; o de uma fechada, sim. */
+function salaCheia(): Response {
+  const { 0: client, 1: server } = new WebSocketPair()
+  server.accept()
+  server.close(CLOSE_FULL, 'cheia')
+  return new Response(null, { status: 101, webSocket: client })
+}
+
+/** Leva a pessoa a uma sala: a do link, se ela veio por um convite, ou uma aberta. Se a sala indicada encheu, a Recepção já foi corrigida e indica outra. */
 async function enterRoom(req: Request, env: Env): Promise<Response> {
   if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return empty(426)
   if (!sameOrigin(req)) return empty(403)
   if (await overLimit(req, env.LIMITE_CONEXOES)) return empty(429)
+  const busca = new URL(req.url).searchParams
+  const grupo = busca.get('grupo')
+  // Convite estragado não pode levar a uma sala com estranhos.
+  if (grupo !== null && !/^[a-z0-9]{10}$/.test(grupo)) return empty(400)
   const user = await currentUser(req, env)
   if (!user) return empty(401)
   if (user.nick === null || (await estaBloqueado(env.DB, user.id))) return empty(403)
   // Sala desconhecida ou desligada leva à geral.
-  const wanted = new URL(req.url).searchParams.get('sala')
+  const wanted = busca.get('sala')
   const salas = await lerCatalogo(env.DB)
   const universeId = salas.find((s) => s.ativa && s.id !== GERAL && s.id === wanted)?.id ?? null
   const lobby = lobbyOf(env)
   for (let attempt = 0; attempt < 3; attempt++) {
-    const name = await lobby.assign(user.id, universeId)
+    const name = grupo === null ? await lobby.assign(user.id, universeId) : nomeDaSalaDeAmigos(LANG, universeId, grupo)
     // Cabeçalhos novos: nada do que o cliente mandou chega à sala.
     const headers = { upgrade: 'websocket', 'x-sala': name, 'x-usuario': user.id, 'x-versao': String(user.versao), 'x-apelido': encodeURIComponent(user.nick) }
     const res = await env.ROOM.get(env.ROOM.idFromName(name)).fetch('https://sala/', { headers })
     if (res.status !== 409) return res
+    if (grupo !== null) return salaCheia()
   }
   return empty(503)
 }

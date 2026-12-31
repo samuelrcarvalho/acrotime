@@ -65,7 +65,7 @@ async function entrada() {
   }
 }
 
-function painel({ email, denuncias, bloqueios, salas }, aviso) {
+function painel({ email, denuncias, bloqueios, salas, movimento }, aviso) {
   const nomeDaSala = (id) => salas.find((s) => s.id === id)?.nome ?? id
   const estado = h('p', { role: 'status' }, aviso)
   const erro = h('p', { role: 'alert' })
@@ -107,6 +107,12 @@ function painel({ email, denuncias, bloqueios, salas }, aviso) {
       bloqueios.length === 0 ? h('p', {}, 'Ninguém está bloqueado.') : h('ul', { className: 'lista' }, ...bloqueios.map((b) =>
         h('li', {}, h('span', {}, b.apelido, h('small', {}, `Desde ${quando.format(b.criadoEm)}`)),
           agir('Desbloquear', '', '', () => api('POST', 'desbloquear', { usuarioId: b.usuarioId }), `${b.apelido} pode jogar de novo.`))))),
+    h('section', {}, h('h2', {}, 'Partidas terminadas'),
+      movimento.length === 0 ? h('p', {}, 'Nenhuma partida terminou desde que a contagem começou.') : h('table', {},
+        h('thead', {}, h('tr', {}, ...['Dia', 'Total', 'Com 2 ou mais pessoas', 'Dessas, entre amigos'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, ...movimento.map((m) => h('tr', {},
+          h('th', { scope: 'row' }, m.dia.split('-').reverse().slice(0, 2).join('/')),
+          ...[m.partidas, m.acompanhadas, m.entreAmigos].map((n) => h('td', {}, String(n)))))))),
     h('section', {}, h('h2', {}, 'Salas e temas'),
       h('div', {}, h('button', { type: 'button', className: 'forte', onclick: () => editar(null) }, 'Criar sala')),
       h('ul', { className: 'lista' }, ...salas.map((s) =>
