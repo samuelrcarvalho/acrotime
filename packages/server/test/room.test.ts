@@ -487,3 +487,22 @@ describe('contagem de partidas', () => {
     erro.mockRestore()
   })
 })
+
+test('bloquear tira a frase da partida, mesmo de quem já saiu da sala', async () => {
+  const ana = await enter('ana')
+  const bia = await enter('bia')
+  const comFrase = (autor: string) =>
+    runInDurableObject(ana.room, (instance) => {
+      const { state } = (instance as unknown as { saved: { state: MatchState } }).saved
+      state.best = { authorId: autor, nick: 'X', text: 'frase', acronym: 'F', theme: 't', votes: 1, points: 10 }
+    })
+  await comFrase(bia.userId)
+  await ana.room.block(bia.userId)
+  expect((await stateOf(ana.room))!.best).toBeNull()
+
+  const { userId } = await login('sumida')
+  await env.DB.prepare("INSERT INTO bloqueios (usuario_id, apelido, criado_em, criado_por) VALUES (?, 'X', 1, 'teste')").bind(userId).run()
+  await comFrase(userId)
+  await runDurableObjectAlarm(ana.room)
+  expect((await stateOf(ana.room))!.best).toBeNull()
+})

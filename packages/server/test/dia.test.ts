@@ -69,6 +69,7 @@ describe('votar', () => {
     const todos = []
     for (const n of ['ana', 'bia', 'caio', 'davi', 'edu', 'fabi']) todos.push(await autor(n))
     const v = await abrir(todos[0]!.userId)
+    expect(v.dia).toBe(dia)
     expect(v.frases).toHaveLength(4)
     expect(v.frases.map((f) => f.id)).not.toContain(todos[0]!.id)
     expect(Object.keys(v.frases[0]!).sort()).toEqual(['id', 'texto'])

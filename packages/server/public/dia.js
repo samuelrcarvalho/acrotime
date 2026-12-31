@@ -124,6 +124,8 @@ function votar() {
     const res = await api('POST', '/api/dia/votacao')
     if (!res.ok) return void (erro.textContent = await recusa(res))
     const v = await res.json()
+    // Página aberta desde ontem: a sigla e o tema da tela são outros.
+    if (v.dia && v.dia !== dados.dia) return abrir()
     if (v.motivo === 'limite') return recado('Você já votou tudo o que podia hoje. Amanhã tem mais.')
     if (v.motivo === 'sem_frases') return recado('Por enquanto não há mais frases para comparar. Volte mais tarde.')
     corpo.replaceChildren(

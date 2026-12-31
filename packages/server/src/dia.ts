@@ -88,7 +88,7 @@ const opcoesDe = async (db: D1Database, ids: string, eleitorId: string) =>
 
 /** Devolve a votação aberta da pessoa ou monta outra, com as frases menos mostradas primeiro. */
 export async function abrirVotacao(db: D1Database, eleitorId: string, agora: number):
-  Promise<{ ok: true; id: string; numero: number; frases: Opcao[] } | { ok: false; motivo: 'limite' | 'sem_frases' }> {
+  Promise<{ ok: true; dia: string; id: string; numero: number; frases: Opcao[] } | { ok: false; motivo: 'limite' | 'sem_frases' }> {
   const dia = diaDe(agora)
   for (let tentativa = 0; tentativa < 3; tentativa++) {
     const { results } = await db.prepare('SELECT id, numero, frases, votada_em AS votadaEm FROM votacoes_do_dia WHERE dia = ? AND eleitor_id = ? ORDER BY numero')
@@ -96,7 +96,7 @@ export async function abrirVotacao(db: D1Database, eleitorId: string, agora: num
     const aberta = results.find((v) => v.votadaEm === null)
     if (aberta) {
       const frases = await opcoesDe(db, aberta.frases, eleitorId)
-      if (frases.length >= 2) return { ok: true, id: aberta.id, numero: aberta.numero, frases }
+      if (frases.length >= 2) return { ok: true, dia, id: aberta.id, numero: aberta.numero, frases }
       // Esconderam frases enquanto ela estava aberta.
       await db.prepare('DELETE FROM votacoes_do_dia WHERE id = ? AND votada_em IS NULL').bind(aberta.id).run()
       continue
@@ -112,7 +112,7 @@ export async function abrirVotacao(db: D1Database, eleitorId: string, agora: num
     const { meta } = await db.prepare('INSERT INTO votacoes_do_dia (id, dia, eleitor_id, numero, frases) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
       .bind(nova.id, dia, eleitorId, nova.numero, JSON.stringify(frases.map((f) => f.id))).run()
     // Sem inserir, outra aba abriu a mesma votação: vale a dela.
-    if (meta.changes > 0) return { ok: true, ...nova }
+    if (meta.changes > 0) return { ok: true, dia, ...nova }
   }
   return { ok: false, motivo: 'sem_frases' }
 }
@@ -218,7 +218,7 @@ export async function diaApi(route: string, db: D1Database, pack: LanguagePack, 
     }
     case 'POST /api/dia/votacao': {
       const v = await abrirVotacao(db, user.id, agora)
-      return v.ok ? json({ id: v.id, numero: v.numero, frases: v.frases }) : json({ motivo: v.motivo })
+      return v.ok ? json({ dia: v.dia, id: v.id, numero: v.numero, frases: v.frases }) : json({ motivo: v.motivo })
     }
     case 'POST /api/dia/voto':
       if (typeof votacaoId !== 'string' || typeof fraseId !== 'string') return empty(400)
