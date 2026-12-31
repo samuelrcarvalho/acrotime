@@ -430,6 +430,18 @@ describe('sala de amigos', () => {
     expect(nomes((await entrarCom('amigo3', `geral&grupo=${GRUPO}`)).hello)).toHaveLength(8)
   })
 
+  test('uma pessoa não abre salas sem limite, mas sempre volta às que já tem', async () => {
+    const { cookie } = await login('ana')
+    const grupo = (i: number) => `geral&grupo=aaaaaaaaa${i}`
+    // Ao mesmo tempo, para o limite não depender de a sala já ter avisado a Recepção.
+    const respostas = await Promise.all([1, 2, 3, 4, 5].map((i) => openSocket({ cookie }, grupo(i))))
+    for (const r of respostas) r.webSocket?.accept()
+    expect(respostas.map((r) => r.status).sort()).toEqual([101, 101, 101, 429, 429])
+    const aberta = respostas.findIndex((r) => r.status === 101) + 1
+    await (await connect(cookie, grupo(aberta))).next('estado')
+    await (await connect((await login('bia')).cookie, grupo(4))).next('estado')
+  })
+
   test('quem cai volta para a mesma sala, e sair da conta fecha o jogo', async () => {
     const ana = await entrarCom('ana', `geral&grupo=${GRUPO}`)
     await entrarCom('bia', `geral&grupo=${GRUPO}`)

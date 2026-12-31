@@ -151,6 +151,7 @@ nome, visual ou conteúdo de jogos existentes.
 - Sala de amigos [decidido]: o link `/jogar?sala=<assunto>&grupo=<código>` é o convite. O código tem 10 caracteres
   sorteados no aparelho, não vence e leva sempre à mesma sala (`idioma:universo:~código`), fora do sorteio da Recepção
   e da contagem de "jogando". Mesmas regras e robôs. Cheia, fecha com o código 4005; convite estragado é recusado.
+  Cada pessoa tem lugar em até 3 salas de amigos ao mesmo tempo, para ninguém gastar a cota abrindo salas.
 - Contagem [decidido]: cada partida terminada soma em `contagem`, por dia: total, com 2 ou mais pessoas e, dessas,
   entre amigos. Só números; aparece em `/admin`.
 

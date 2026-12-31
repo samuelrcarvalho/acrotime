@@ -3,6 +3,9 @@ import { MAX_HUMANS } from '@acrotime/game-core'
 
 type Rooms = Record<string, string[]>
 
+/** Salas de amigos em que uma pessoa pode ter lugar ao mesmo tempo. Cada sala aberta gasta a cota do plano. */
+const MAX_AMIGOS = 3
+
 /** Nome da sala: "idioma:código" na geral, "idioma:universo:código" nas temáticas. Na de amigos, o código começa com ~. */
 export function parseRoomName(name: string): { lang: string; universeId: string | null; amigos: boolean } {
   const fim = name.lastIndexOf(':')
@@ -10,7 +13,7 @@ export function parseRoomName(name: string): { lang: string; universeId: string 
   return { lang: lang!, universeId: universeId ?? null, amigos: name[fim + 1] === '~' }
 }
 
-/** Quem tem o mesmo link chega à mesma sala, sem passar pela Recepção. */
+/** Quem tem o mesmo link chega à mesma sala. */
 export const nomeDaSalaDeAmigos = (lang: string, universeId: string | null, grupo: string) =>
   [lang, universeId, `~${grupo}`].filter(Boolean).join(':')
 
@@ -41,6 +44,17 @@ export class Lobby extends DurableObject<Env> {
     this.rooms[room] = [...(open?.[1] ?? []), userId]
     this.save()
     return room
+  }
+
+  /** Reserva o lugar numa sala de amigos. Falso se a pessoa já está em salas demais. */
+  async reservar(userId: string, room: string): Promise<boolean> {
+    const ids = this.rooms[room] ?? []
+    if (ids.includes(userId)) return true
+    const outras = Object.entries(this.rooms).filter(([name, ids]) => parseRoomName(name).amigos && ids.includes(userId))
+    if (outras.length >= MAX_AMIGOS) return false
+    this.rooms[room] = [...ids, userId]
+    this.save()
+    return true
   }
 
   /** A sala manda a lista completa de quem tem lugar nela; vazia, ela deixa de existir. */
