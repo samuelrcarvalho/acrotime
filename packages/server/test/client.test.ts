@@ -46,3 +46,13 @@ test('o manifesto aponta para páginas e ícones que existem, no tamanho declara
     expect(`${png.getUint32(16)}x${png.getUint32(20)}`, src).toBe(sizes)
   }
 })
+
+test('o vínculo com o app Android é servido como JSON e aponta para o pacote certo', async () => {
+  const res = await env.ASSETS.fetch('https://acrotime.test/.well-known/assetlinks.json')
+  expect(res.status).toBe(200)
+  expect(res.headers.get('content-type')).toContain('application/json')
+  const [{ relation, target }] = await res.json<any>()
+  expect(relation).toEqual(['delegate_permission/common.handle_all_urls'])
+  expect(target.package_name).toBe('br.com.tomzin.acrotime')
+  for (const f of target.sha256_cert_fingerprints) expect(f).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/)
+})

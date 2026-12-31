@@ -318,7 +318,8 @@ Tudo em TypeScript, num repositório só, com três pacotes:
 
 - Manifesto, ícones em `public/icones` e `sw.js`, que só mostra `/sem-conexao` quando a internet cai. Nada do jogo é
   guardado no aparelho, para uma versão velha nunca ficar no caminho.
-- É a base do app Android, que vai abrir este mesmo site.
+- É a base do app Android (`android/`, pacote `br.com.tomzin.acrotime`), que abre este mesmo site em tela cheia. O
+  vínculo entre os dois fica em `public/.well-known/assetlinks.json`; a chave de assinatura, fora do repositório.
 
 ### 5.3 Conversa entre cliente e sala [proposta]
 

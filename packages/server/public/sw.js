@@ -1,6 +1,6 @@
 // Só cuida da falta de conexão. Nada do jogo é guardado, para uma versão velha nunca ficar no caminho.
 
-const GUARDADO = 'sem-conexao-1'
+const GUARDADO = 'sem-conexao-2'
 const PAGINA = '/sem-conexao'
 
 self.addEventListener('install', (e) => {

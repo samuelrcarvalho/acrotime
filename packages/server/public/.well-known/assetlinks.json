@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.tomzin.acrotime",
+      "sha256_cert_fingerprints": [
+        "86:C7:02:4D:01:68:EA:FA:50:42:93:7E:09:5C:FC:2C:E5:85:75:AD:44:B9:07:20:E6:A0:1E:82:E0:E0:E0:7C"
+      ]
+    }
+  }
+]

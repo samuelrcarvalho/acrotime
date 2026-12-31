@@ -1,0 +1,32 @@
+{
+  "packageId": "br.com.tomzin.acrotime",
+  "host": "acrotime.tomzin.com.br",
+  "name": "Acrotime",
+  "launcherName": "Acrotime",
+  "display": "standalone",
+  "themeColor": "#1746A2",
+  "themeColorDark": "#1746A2",
+  "navigationColor": "#1746A2",
+  "navigationColorDark": "#1746A2",
+  "navigationDividerColor": "#1746A2",
+  "navigationDividerColorDark": "#1746A2",
+  "backgroundColor": "#1746A2",
+  "enableNotifications": false,
+  "startUrl": "/jogar",
+  "iconUrl": "https://acrotime.tomzin.com.br/icones/512.png",
+  "maskableIconUrl": "https://acrotime.tomzin.com.br/icones/recorte-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": { "path": "./fora-do-repositorio.jks", "alias": "envio" },
+  "appVersionCode": 1,
+  "appVersion": "1.0.0",
+  "shortcuts": [
+    { "name": "Acrotime do dia", "shortName": "Do dia", "url": "https://acrotime.tomzin.com.br/dia", "chosenIconUrl": "https://acrotime.tomzin.com.br/icones/192.png" }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://acrotime.tomzin.com.br/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "enableSiteSettingsShortcut": true,
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [{ "name": "envio", "value": "86:C7:02:4D:01:68:EA:FA:50:42:93:7E:09:5C:FC:2C:E5:85:75:AD:44:B9:07:20:E6:A0:1E:82:E0:E0:E0:7C" }]
+}

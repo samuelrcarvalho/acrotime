@@ -1,7 +1,7 @@
 {
   "id": "/jogar",
-  "name": "AcroTime",
-  "short_name": "AcroTime",
+  "name": "Acrotime",
+  "short_name": "Acrotime",
   "description": "Sai uma sigla, você inventa a frase e todo mundo vota na melhor.",
   "lang": "pt-BR",
   "start_url": "/jogar",

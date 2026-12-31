@@ -7,7 +7,7 @@ import { html, type Html } from './html'
  * Quem responde pelo site e por onde falar com ele. Enquanto faltar um dos dois, privacidade e termos
  * aparecem marcados como rascunho e ficam fora dos buscadores.
  */
-const RESPONSAVEL: string | null = 'Samuel Carvalho'
+const RESPONSAVEL: string | null = 'Tomzin'
 const CONTATO: string | null = 'acrotime@tomzin.com.br'
 export const RASCUNHO = RESPONSAVEL === null || CONTATO === null
 
