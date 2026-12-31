@@ -1,7 +1,8 @@
 import { checkNick, getPack } from '@acrotime/game-core'
 import { createSession, googleKeys, isUsableSecret, readSession, sessionCookie, verifyGoogleToken } from './auth'
 import { adminApi } from './admin'
-import { GERAL, lerCatalogo } from './catalogo'
+import { GERAL, lerCatalogo, pacoteDe } from './catalogo'
+import { diaApi, limparDias } from './dia'
 import { apagarDenunciasAntigas, estaBloqueado } from './moderacao'
 import { sitePage } from './site'
 import { nomeDaSalaDeAmigos } from './lobby'
@@ -179,6 +180,11 @@ export default {
     const route = `${req.method} ${pathname}`
     if (req.method !== 'GET' && !sameOrigin(req)) return empty(403)
     if (pathname.startsWith('/api/admin/')) return adminApi(req, env, () => overLimit(req, env.LIMITE_ENTRADAS))
+    if (/^\/api\/dia(\/|$)/.test(pathname)) {
+      const user = await currentUser(req, env)
+      const [salas, bloqueado, body] = await Promise.all([lerCatalogo(env.DB), user !== null && estaBloqueado(env.DB, user.id), req.method === 'GET' ? {} : readBody(req)])
+      return diaApi(route, env.DB, pacoteDe(salas), body, { user, bloqueado, limitado: () => overLimit(req, env.LIMITE_DIA) })
+    }
     switch (route) {
       case 'GET /api/config':
         return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID ?? null })
@@ -228,6 +234,7 @@ export default {
   async scheduled(_event, env) {
     await apagarDenunciasAntigas(env.DB, Date.now())
     await apagarContasVazias(env.DB, Date.now())
+    await limparDias(env.DB, Date.now())
   },
 } satisfies ExportedHandler<Env>
 

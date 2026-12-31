@@ -11,9 +11,10 @@
   // Por rede e por minuto: folgado para amigos no mesmo Wi-Fi, curto para quem quer gastar a cota.
   "ratelimits": [
     { "name": "LIMITE_ENTRADAS", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
-    { "name": "LIMITE_CONEXOES", "namespace_id": "4102", "simple": { "limit": 30, "period": 60 } }
+    { "name": "LIMITE_CONEXOES", "namespace_id": "4102", "simple": { "limit": 30, "period": 60 } },
+    { "name": "LIMITE_DIA", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } }
   ],
-  // Apaga denúncias com mais de 90 dias.
+  // Apaga denúncias com mais de 90 dias, contas vazias e frases do dia com mais de 30.
   "triggers": { "crons": ["17 6 * * *"] },
   // Entrada com Google: dos jogadores e da área administrativa. Quem pode administrar está no segredo ADMIN_EMAILS.
   "vars": {

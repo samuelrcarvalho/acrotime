@@ -18,6 +18,8 @@ export interface Player {
   score: number
   votesReceived: number
   roundsWon: number
+  /** O que a pessoa escreveu não vira frase da partida. */
+  blocked?: true
 }
 
 export interface BestPhrase {
@@ -62,6 +64,8 @@ export interface MatchState {
 export type GameEvent =
   | { type: 'join'; playerId: string; nick: string }
   | { type: 'disconnect'; playerId: string }
+  /** Bloqueio pela administração. */
+  | { type: 'block'; playerId: string }
   | { type: 'submit'; playerId: string; text: string }
   | { type: 'vote'; playerId: string; phraseId: string }
   | { type: 'tick' }

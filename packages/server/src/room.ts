@@ -106,7 +106,9 @@ export class Room extends DurableObject<Env> {
     // O alarme pode tocar alguns milissegundos antes; ele sempre avança a fase que o agendou.
     const now = Math.max(Date.now(), nextWakeAt(this.saved.state) ?? 0)
     this.saved.alarmAt = null
-    await this.evict(humanIds(this.saved.state))
+    // O autor da frase da partida pode já ter saído da sala.
+    const autor = this.saved.state?.best?.authorId
+    await this.evict([...new Set([...humanIds(this.saved.state), ...(autor ? [autor] : [])])])
     await this.apply({ type: 'tick' }, now)
   }
 
@@ -160,7 +162,7 @@ export class Room extends DurableObject<Env> {
   /** Chamada pela administração. As mensagens da pessoa também saem do histórico. */
   async block(userId: string): Promise<void> {
     this.saved.chat = this.saved.chat.filter((m) => m.autorId !== userId)
-    await this.leave(userId, CLOSE_BLOCKED)
+    await this.leave(userId, CLOSE_BLOCKED, 'block')
   }
 
   /** As mensagens ficam: alguém ainda pode denunciá-las. */
@@ -168,9 +170,9 @@ export class Room extends DurableObject<Env> {
     await this.leave(userId, CLOSE_SIGNED_OUT)
   }
 
-  private async leave(userId: string, code: number) {
+  private async leave(userId: string, code: number, type: 'disconnect' | 'block' = 'disconnect') {
     for (const ws of this.ctx.getWebSockets(userId)) ws.close(code)
-    await this.apply({ type: 'disconnect', playerId: userId })
+    await this.apply({ type, playerId: userId })
   }
 
   /** Tira quem foi bloqueado e quem tem a sessão cancelada, das pessoas indicadas. */

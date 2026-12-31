@@ -8,9 +8,10 @@ export interface Movimento {
 }
 
 const DIAS = 14
+export const DIA_MS = 24 * 3_600_000
 
 /** Dia no horário de Brasília. */
-const diaDe = (agora: number) => new Date(agora - 3 * 3_600_000).toISOString().slice(0, 10)
+export const diaDe = (agora: number) => new Date(agora - 3 * 3_600_000).toISOString().slice(0, 10)
 
 /** Uma partida chegou ao fim. Guarda só números: nada sobre quem jogou. */
 export async function contarPartida(db: D1Database, partida: MatchState, amigos: boolean, agora: number): Promise<void> {

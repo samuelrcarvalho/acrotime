@@ -59,6 +59,8 @@ header a, footer a { padding-block: 8px; }
 .frases b { display: block; font: 1.2rem/1.2 var(--titulo); letter-spacing: 0.25em; }
 .frases p { font-size: 1.1rem; }
 
+.dia p { max-width: 60ch; margin-bottom: 18px; }
+
 /* páginas de leitura */
 .texto { max-width: 68ch; display: grid; gap: 14px; }
 .texto h2 { margin: 18px 0 0; }

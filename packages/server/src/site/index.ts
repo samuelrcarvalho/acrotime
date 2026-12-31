@@ -54,6 +54,9 @@ const inicio = (salas: Sala[]): Pagina => ({
 <li>Escreva a sua frase com as iniciais da sigla.</li>
 <li>Todos votam na melhor, sem saber de quem é.<small>O autor aparece depois.</small></li>
 </ol></section>
+<section class="dia"><h2>Acrotime do dia</h2>
+<p>Uma sigla por dia, igual para todo mundo e sem relógio. Escreva a sua frase, vote nas outras e volte amanhã para ver as três melhores.</p>
+<a class="principal" href="/dia">Jogar a de hoje</a></section>
 <section><h2>Escolha o assunto</h2>${cartoes(salas)}</section>
 ${exemplos(SALAS.geral!)}`,
 })
@@ -149,7 +152,7 @@ export function sitePage(req: Request, todas: Sala[]): Response {
       status,
       headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': status === 200 ? 'public, max-age=300' : 'no-store' },
     })
-  if (pathname === '/sitemap.xml') return reply(mapa(origin, ['/', ...salas.map((s) => `/salas/${s.id}`), ...leituras.keys()]), 'application/xml')
+  if (pathname === '/sitemap.xml') return reply(mapa(origin, ['/', '/dia', ...salas.map((s) => `/salas/${s.id}`), ...leituras.keys()]), 'application/xml')
   const pagina = acharPagina(pathname, salas)
   if (pagina) return reply(documento(pagina, origin, pathname), 'text/html')
   const semBarra = pathname.replace(/\/+$/, '')

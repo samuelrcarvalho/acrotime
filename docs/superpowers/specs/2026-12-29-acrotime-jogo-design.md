@@ -220,6 +220,19 @@ nome, visual ou conteúdo de jogos existentes.
   versão logo após a entrada e a cada troca de fase, como faz com os bloqueios.
 - `trocas` leva para a conta Google uma denúncia feita ao código que a pessoa tinha antes.
 
+### 4.6 Acrotime do dia [decidido]
+
+- `/dia`: uma sigla de 4 letras e um tema por dia (horário de Brasília), iguais para todos, sem relógio e sem robôs.
+  O primeiro acesso do dia sorteia; o tema não repete os dos últimos 30 dias.
+- Uma frase por pessoa, com a mesma conferência do jogo. Basta ter nome.
+- Votação: até 5 por dia, cada uma com até 4 frases sem autor, as menos mostradas primeiro, sem a própria e sem
+  repetir. Precisa de pelo menos 2. Mostrada conta só quando a votação termina.
+- Resultado no dia seguinte: 3 primeiras por votos ÷ vezes mostrada (empate: mais votos; depois, a mais antiga),
+  com o nome. Sem voto nenhum, mostra as que existem, sem colocação.
+- Denúncia de 2 pessoas esconde a frase até a administração manter, remover ou remover e bloquear.
+- Frases somem em 30 dias ou com a conta; quem votou em qual não é guardado. Ao passar para a conta Google, vão junto.
+- Limite por rede em `LIMITE_DIA`. Limitação conhecida: sem conta obrigatória, dá para votar de novo com outro nome.
+
 ## 5. Como é construído
 
 ### 5.1 Caminhos considerados
@@ -289,7 +302,7 @@ Tudo em TypeScript, num repositório só, com três pacotes:
 - Privacidade e termos ficam marcados como rascunho e fora dos buscadores enquanto não
   houver nome do responsável e contato (`src/site/textos.ts`).
 - Os exemplos de frase são nossos e aparecem como exemplos. Frase de jogador só entra
-  escolhida à mão.
+  escolhida à mão, ou pelo resultado do Acrotime do dia (§4.6).
 - Em seguida, nesta ordem: AdSense (nunca na
   escrita, na votação ou no chat); amigos e salas privadas. Assinatura está fora por enquanto.
 

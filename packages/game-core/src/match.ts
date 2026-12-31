@@ -63,6 +63,7 @@ class Match {
   constructor(public s: MatchState, private ctx: Ctx, private effects: Effect[]) {}
 
   handle(event: GameEvent) {
+    if (event.type === 'block') this.block(event.playerId)
     const resuming = this.s.paused !== null
     if (this.s.paused) {
       if (event.type !== 'join') return
@@ -74,7 +75,7 @@ class Match {
     this.runBots(false)
 
     if (event.type === 'join') this.join(event.playerId, event.nick, resuming)
-    if (event.type === 'disconnect') this.disconnect(event.playerId)
+    if (event.type === 'disconnect' || event.type === 'block') this.disconnect(event.playerId)
     if (event.type === 'submit') this.submit(event.playerId, event.text)
     if (event.type === 'vote') this.vote(event.playerId, event.phraseId)
     if (event.type === 'tick' && this.ctx.now >= this.s.phaseEndsAt) this.nextPhase()
@@ -188,6 +189,14 @@ class Match {
     if (!player || player.disconnectedAt !== null) return
     player.disconnectedAt = this.ctx.now
     this.sendPlayers()
+  }
+
+  private block(id: string) {
+    const player = this.find(id)
+    if (player) player.blocked = true
+    if (this.s.best?.authorId !== id) return
+    this.s.best = null
+    if (this.s.phase === 'podio') this.sendPodium()
   }
 
   private submit(id: string, text: string) {
@@ -373,7 +382,7 @@ class Match {
 
   /** Empate em votos: mais pontos; persistindo, a que veio antes. */
   private considerBest(author: Player, r: PhraseResult) {
-    if (author.isBot || r.annulled || r.votes === 0) return
+    if (author.isBot || author.blocked || r.annulled || r.votes === 0) return
     const best = this.s.best
     if (best && (best.votes > r.votes || (best.votes === r.votes && best.points >= r.points))) return
     this.s.best = {
@@ -384,6 +393,10 @@ class Match {
   private showPodium() {
     this.s.champions = champions(this.s.players)
     this.enter('podio', PODIUM_MS)
+    this.sendPodium()
+  }
+
+  private sendPodium() {
     this.send('all', { tipo: 'podio', campeoes: this.s.champions, melhorFrase: toMelhorFrase(this.s), jogadores: this.s.players.map(toJogador) })
   }
 

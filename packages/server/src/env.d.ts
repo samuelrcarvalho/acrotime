@@ -7,6 +7,8 @@ declare namespace Cloudflare {
     /** Entradas e conexões por minuto, por rede. */
     LIMITE_ENTRADAS: RateLimit
     LIMITE_CONEXOES: RateLimit
+    /** Frases, votos e denúncias do Acrotime do dia. */
+    LIMITE_DIA: RateLimit
     /** Sem ele, a entrada com Google fica desligada. */
     GOOGLE_CLIENT_ID?: string
     /** Entrada da área administrativa com Google. Separado para não ligar a dos jogadores junto. */

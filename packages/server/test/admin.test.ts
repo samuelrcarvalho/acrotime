@@ -52,7 +52,7 @@ describe('quem entra', () => {
     const jogador = await login('curioso')
     const comoAdmin = `admin=${await createSession(ADMIN, env.SESSION_SECRET!)}`
     const { headers } = await entrar()
-    const rotas = [['GET', 'painel'], ['POST', 'denuncias'], ['POST', 'desbloquear'], ['PUT', 'salas']] as const
+    const rotas = [['GET', 'painel'], ['POST', 'denuncias'], ['POST', 'frases'], ['POST', 'desbloquear'], ['PUT', 'salas']] as const
     for (const [method, path] of rotas) {
       for (const cookie of ['', jogador.cookie, jogador.cookie.replace('sessao', 'admin'), comoAdmin]) {
         expect((await call(method, `/api/admin/${path}`, { headers: { cookie }, body: method === 'GET' ? undefined : {} })).status, `${path} ${cookie}`).toBe(401)

@@ -1,3 +1,4 @@
+import { apagarDoDia, levarDoDia } from './dia'
 import { estaBloqueado } from './moderacao'
 
 export interface User {
@@ -64,6 +65,7 @@ export async function entrarComGoogle(db: D1Database, googleSub: string, atual: 
     .prepare('UPDATE OR IGNORE denuncias SET denunciado_id = ?1, conversa = REPLACE(conversa, ?2, ?1) WHERE denunciado_id = ?2')
     .bind(existente.id, atual.id)
     .run()
+  await levarDoDia(db, atual.id, existente.id)
   await apagarUsuario(db, atual.id, now)
   return existente
 }
@@ -85,6 +87,7 @@ export async function lerConta(db: D1Database, user: User) {
  */
 export async function apagarUsuario(db: D1Database, id: string, now: number): Promise<void> {
   await db.batch([
+    ...apagarDoDia(db, id),
     db.prepare('DELETE FROM cadastros WHERE usuario_id = ?').bind(id),
     db.prepare('DELETE FROM usuarios WHERE id = ? AND google_sub LIKE ?').bind(id, `${SEM_CONTA}%`),
     db.prepare('UPDATE usuarios SET apelido = NULL, apagada_em = ?, sessao = sessao + 1 WHERE id = ?').bind(now, id),

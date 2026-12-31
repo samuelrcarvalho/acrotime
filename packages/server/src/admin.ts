@@ -2,7 +2,8 @@ import { jwtVerify, SignJWT, type JWTVerifyGetKey } from 'jose'
 import { googleClaims, googleKeys, isUsableSecret } from './auth'
 import { lerSemCache, salvarSala } from './catalogo'
 import { lerMovimento } from './contagem'
-import { arquivar, bloqueados, bloquear, denunciasAbertas, desbloquear } from './moderacao'
+import { decidirFrase, frasesDenunciadas } from './dia'
+import { arquivar, bloqueados, bloquear, bloquearAutor, denunciasAbertas, desbloquear } from './moderacao'
 
 const COOKIE = 'admin'
 const HORAS = 12
@@ -88,8 +89,8 @@ export async function adminApi(req: Request, env: Env, overLimit: () => Promise<
   const agora = Date.now()
   switch (route) {
     case 'GET painel': {
-      const [denuncias, bloqueios, salas, movimento] = await Promise.all([denunciasAbertas(env.DB), bloqueados(env.DB), lerSemCache(env.DB), lerMovimento(env.DB)])
-      return json({ email, denuncias, bloqueios, salas, movimento })
+      const [denuncias, bloqueios, salas, movimento, frases] = await Promise.all([denunciasAbertas(env.DB), bloqueados(env.DB), lerSemCache(env.DB), lerMovimento(env.DB), frasesDenunciadas(env.DB)])
+      return json({ email, denuncias, bloqueios, salas, movimento, frases })
     }
     case 'POST denuncias': {
       if (typeof body.id !== 'string' || (body.acao !== 'arquivar' && body.acao !== 'bloquear')) return empty(400)
@@ -97,6 +98,17 @@ export async function adminApi(req: Request, env: Env, overLimit: () => Promise<
       const alvo = await bloquear(env.DB, body.id, email, agora)
       if (!alvo) return empty(404)
       await tirarDoJogo(env, alvo)
+      return empty(204)
+    }
+    case 'POST frases': {
+      const { id, acao } = body
+      if (typeof id !== 'string' || (acao !== 'liberar' && acao !== 'remover' && acao !== 'bloquear')) return empty(400)
+      const autor = await decidirFrase(env.DB, id, acao === 'liberar' ? 'liberada' : 'removida')
+      if (!autor) return empty(404)
+      if (acao === 'bloquear') {
+        await bloquearAutor(env.DB, autor, email, agora)
+        await tirarDoJogo(env, autor)
+      }
       return empty(204)
     }
     case 'POST desbloquear':

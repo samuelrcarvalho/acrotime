@@ -6,7 +6,7 @@ const TITULO = '"Caveat Brush", "Patrick Hand", cursive'
 const TEXTO = '"Patrick Hand", "Comic Sans MS", cursive'
 
 /** Quebra o texto em linhas que cabem na largura. Palavra maior que a linha é partida. */
-function linhas(ctx, texto, largura) {
+export function linhas(ctx, texto, largura) {
   const prontas = []
   let atual = ''
   for (let palavra of texto.split(' ')) {
@@ -15,12 +15,15 @@ function linhas(ctx, texto, largura) {
       continue
     }
     if (atual) prontas.push(atual)
-    while (ctx.measureText(palavra).width > largura) {
-      let n = palavra.length - 1
-      while (n > 1 && ctx.measureText(palavra.slice(0, n)).width > largura) n--
-      prontas.push(palavra.slice(0, n))
-      palavra = palavra.slice(n)
+    let letras = [...palavra]
+    // Sempre sai pelo menos uma letra: há símbolo mais largo que a linha inteira.
+    while (letras.length > 1 && ctx.measureText(letras.join('')).width > largura) {
+      let n = letras.length - 1
+      while (n > 1 && ctx.measureText(letras.slice(0, n).join('')).width > largura) n--
+      prontas.push(letras.slice(0, n).join(''))
+      letras = letras.slice(n)
     }
+    palavra = letras.join('')
     atual = palavra
   }
   return [...prontas, atual]
@@ -39,7 +42,7 @@ function caber(ctx, texto, { fonte, maior, menor, y, altura, cor }) {
   ctx.fillStyle = cor
   const passo = tamanho * 1.15
   const topo = y + (altura - partes.length * passo) / 2 + passo / 2
-  partes.forEach((p, i) => ctx.fillText(p, L / 2, topo + i * passo))
+  partes.forEach((p, i) => ctx.fillText(p, L / 2, topo + i * passo, L - 180))
 }
 
 /** autor só vem quando a frase é de quem compartilha. */

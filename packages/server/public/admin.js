@@ -65,7 +65,7 @@ async function entrada() {
   }
 }
 
-function painel({ email, denuncias, bloqueios, salas, movimento }, aviso) {
+function painel({ email, denuncias, bloqueios, salas, movimento, frases }, aviso) {
   const nomeDaSala = (id) => salas.find((s) => s.id === id)?.nome ?? id
   const estado = h('p', { role: 'status' }, aviso)
   const erro = h('p', { role: 'alert' })
@@ -96,6 +96,15 @@ function painel({ email, denuncias, bloqueios, salas, movimento }, aviso) {
         () => api('POST', 'denuncias', { id: d.id, acao: 'bloquear' }), `O acesso de ${d.apelido} foi bloqueado.`),
       agir('Arquivar sem bloquear', '', '', () => api('POST', 'denuncias', { id: d.id, acao: 'arquivar' }), 'Denúncia arquivada.')))
 
+  const fraseDoDia = (f) => h('article', { className: 'denuncia' },
+    h('h3', {}, f.texto),
+    h('p', { className: 'fraco' }, `De ${f.apelido}, no dia ${f.dia.split('-').reverse().join('/')}. ${f.denuncias === 1 ? '1 pessoa denunciou' : `${f.denuncias} pessoas denunciaram`}${f.escondida ? '; a frase está escondida.' : '; a frase continua no ar.'}`),
+    h('div', { className: 'acoes' },
+      agir('Remover a frase', 'perigo', '', () => api('POST', 'frases', { id: f.id, acao: 'remover' }), 'A frase saiu do site.'),
+      agir(`Remover e bloquear ${f.apelido}`, 'perigo', `Bloquear ${f.apelido}? A pessoa não entra mais com esse acesso.`,
+        () => api('POST', 'frases', { id: f.id, acao: 'bloquear' }), `A frase saiu do site e o acesso de ${f.apelido} foi bloqueado.`),
+      agir('Manter no ar', '', '', () => api('POST', 'frases', { id: f.id, acao: 'liberar' }), 'A frase fica no ar.')))
+
   const ligados = (s) => s.temas.filter((t) => !t.startsWith('#')).length
   mostrar(
     h('header', {}, h('h1', {}, 'Administração'), h('span', { className: 'fraco' }, email),
@@ -103,6 +112,8 @@ function painel({ email, denuncias, bloqueios, salas, movimento }, aviso) {
     estado, erro,
     h('section', {}, h('h2', {}, `Denúncias (${denuncias.length})`),
       ...(denuncias.length > 0 ? denuncias.map(denuncia) : [h('p', {}, 'Nenhuma denúncia para ver.')])),
+    h('section', {}, h('h2', {}, `Frases do dia denunciadas (${frases.length})`),
+      ...(frases.length > 0 ? frases.map(fraseDoDia) : [h('p', {}, 'Nenhuma frase para ver.')])),
     h('section', {}, h('h2', {}, 'Pessoas bloqueadas'),
       bloqueios.length === 0 ? h('p', {}, 'Ninguém está bloqueado.') : h('ul', { className: 'lista' }, ...bloqueios.map((b) =>
         h('li', {}, h('span', {}, b.apelido, h('small', {}, `Desde ${quando.format(b.criadoEm)}`)),

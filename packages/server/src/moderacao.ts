@@ -84,6 +84,12 @@ export async function bloquear(db: D1Database, id: string, email: string, agora:
   return d.alvo
 }
 
+/** Bloqueia quem escreveu uma frase do dia. */
+export async function bloquearAutor(db: D1Database, usuarioId: string, email: string, agora: number): Promise<void> {
+  await db.prepare(`INSERT INTO bloqueios (usuario_id, apelido, criado_em, criado_por)
+    SELECT id, COALESCE(apelido, ''), ?, ? FROM usuarios WHERE id = ? ON CONFLICT DO NOTHING`).bind(agora, email, usuarioId).run()
+}
+
 export async function desbloquear(db: D1Database, usuarioId: string): Promise<void> {
   await db.prepare('DELETE FROM bloqueios WHERE usuario_id = ?').bind(usuarioId).run()
 }

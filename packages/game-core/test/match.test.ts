@@ -352,3 +352,43 @@ describe('frase da partida', () => {
     expect(sim.got('a', 'podio')[0]!.melhorFrase).toBeNull()
   })
 })
+
+describe('frase da partida de quem foi bloqueado', () => {
+  const comMelhor = () => {
+    const sim = new Sim(4)
+    for (const id of ['a', 'b', 'c']) sim.join(id)
+    while (!sim.s.best) sim.playRound('a', 'b', 'c')
+    return { sim, autor: sim.s.best.authorId, outro: ['a', 'b', 'c'].find((id) => id !== sim.s.best!.authorId)! }
+  }
+
+  test('sai na hora, e a que ele já tinha enviado também não entra', () => {
+    const { sim, autor } = comMelhor()
+    sim.until('escrita')
+    const outros = ['a', 'b', 'c'].filter((id) => id !== autor)
+    sim.submit(autor)
+    sim.send({ type: 'block', playerId: autor })
+    expect(sim.s.best).toBeNull()
+    for (const id of outros) sim.submit(id)
+    sim.until('votacao')
+    const dele = sim.s.phrases.find((p) => p.authorId === autor)!
+    for (const id of outros) sim.vote(id, dele.id)
+    sim.until('resultado')
+    expect(sim.s.best?.authorId).not.toBe(autor)
+  })
+
+  test('no pódio, a tela dos outros é atualizada', () => {
+    const { sim, autor, outro } = comMelhor()
+    sim.s.round = 6
+    sim.until('podio')
+    sim.send({ type: 'block', playerId: autor })
+    expect(sim.got(outro, 'podio')[0]!.melhorFrase).toBeNull()
+  })
+
+  test('vale até com a sala parada', () => {
+    const { sim, autor } = comMelhor()
+    for (const id of ['a', 'b', 'c']) sim.disconnect(id)
+    expect(sim.s.paused).not.toBeNull()
+    sim.send({ type: 'block', playerId: autor })
+    expect(sim.s.best).toBeNull()
+  })
+})

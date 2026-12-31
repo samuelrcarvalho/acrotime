@@ -1,0 +1,39 @@
+/* Acrotime do dia, sobre os estilos das páginas do site. */
+#dia { display: grid; gap: 40px; }
+#dia > section { display: grid; gap: 14px; }
+#dia h2 { margin: 0; }
+.hoje .letras { margin: 6px 0 0; }
+.hoje .letra { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#dia form { display: grid; gap: 12px; }
+#dia label { display: grid; gap: 6px; }
+#dia :is(input, textarea) {
+  width: 100%; min-height: 56px; padding: 12px 16px; font: inherit; color: inherit; background: #fff; border: 2px dashed var(--tinta); border-radius: 8px;
+}
+#dia textarea { resize: none; field-sizing: content; }
+#dia :is(input, textarea):focus { border-style: solid; outline: 0; box-shadow: 0 0 0 3px var(--bilhete); }
+#dia button { font: inherit; color: inherit; cursor: pointer; }
+#dia .principal { justify-self: start; border: 0; color: #111; font: 1.4rem/1 var(--titulo); }
+#dia .principal:disabled { background: #e3e8f3; color: #475070; box-shadow: none; cursor: default; }
+#dia [role='alert'] { color: var(--vermelho); }
+#dia [role='alert']:empty { display: none; }
+.dica { min-height: 1.3em; color: var(--clara); }
+.enviada { padding: 14px 18px; border: 3px solid var(--amarelo); border-radius: 6px; font-size: 1.2rem; overflow-wrap: anywhere; }
+.opcoes { display: grid; gap: 14px; }
+.opcoes li { display: grid; gap: 2px; justify-items: start; }
+.opcoes .frase {
+  width: 100%; min-height: 60px; padding: 12px 16px; text-align: left; font-size: 1.1rem; background: #fff; overflow-wrap: anywhere;
+  border: 2px solid var(--azul); border-radius: 8px;
+}
+.opcoes .frase:disabled { color: #475070; border: 2px dashed #8d99bd; cursor: default; }
+#dia .denunciar { min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--clara); font-size: 0.905rem; text-decoration: underline; }
+.melhores { display: grid; gap: 16px; }
+.melhores li { padding: 14px 18px; background: #fff; border-radius: 3px; box-shadow: 2px 4px 8px #12307a59; }
+.melhores li.primeira { background: var(--bilhete); }
+.melhores p { font-size: 1.1rem; overflow-wrap: anywhere; }
+
+@media (hover: hover) and (pointer: fine) { .opcoes .frase:hover:not(:disabled) { background: var(--bilhete); } }
+@media (min-width: 900px) {
+  #dia { max-width: 820px; gap: 56px; }
+  #dia h1 { font-size: 3rem; }
+  .hoje .letra { max-width: 96px; }
+}

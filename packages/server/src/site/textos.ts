@@ -57,6 +57,8 @@ export const LEITURAS: Record<string, Leitura> = {
 <p>Cabem até ${MAX_HUMANS} pessoas por sala. Quando há menos de ${MIN_PLAYERS} jogadores, robôs completam, sempre marcados como robôs. Eles escrevem, votam e pontuam, mas nunca são campeões. Se a sua conexão cair, o lugar fica guardado por ${s(GRACE_MS)} segundos.</p>
 <h2>Jogar com amigos</h2>
 <p>Escolha o assunto, toque em “Jogar com amigos” e mande o link. Só entra quem tiver o link, que não vence. A partida é igual à das salas abertas.</p>
+<h2>Acrotime do dia</h2>
+<p>Todo dia sai uma sigla de quatro letras, igual para todo mundo, na página <a href="/dia">Acrotime do dia</a>. Não tem relógio nem robô: você manda uma frase e vota em até cinco comparações. À meia-noite, no horário de Brasília, saem as três melhores. Vale a proporção: quantas vezes a frase foi escolhida entre as vezes em que apareceu para alguém.</p>
 <a class="principal" href="/jogar">Jogar agora</a>`,
   },
   '/regras-do-chat': {
@@ -95,8 +97,10 @@ export const LEITURAS: Record<string, Leitura> = {
 <li><strong>Sua conta Google, só se você entrar com ela.</strong> Guardamos o código que o Google dá à sua conta, para reconhecer você em outro aparelho. O Google também envia seu nome, e-mail e foto, que não guardamos.</li>
 <li><strong>Um cookie de sessão</strong>, que serve para o jogo reconhecer você. Ele dura 30 dias, contados da sua última visita, e no máximo um ano. Sair cancela o acesso em todos os aparelhos.</li>
 <li><strong>A última sala escolhida</strong>, só no seu aparelho.</li>
-<li><strong>Frases, votos e mensagens</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia, a não ser que alguém denuncie.</li>
-<li><strong>Denúncias</strong>: o motivo, o código de quem denunciou, o nome e o código de quem foi denunciado e as últimas mensagens da sala, com o nome de quem escreveu. Só a nossa equipe vê, e apagamos tudo depois de 90 dias.</li>
+<li><strong>Frases, votos e mensagens da partida</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia, a não ser que alguém denuncie.</li>
+<li><strong>Acrotime do dia</strong>: a sua frase, ligada ao seu código, por 30 dias, ou até você apagar a conta. Se ela ficar entre as três melhores, aparece no site no dia seguinte com o seu nome no jogo, para qualquer visitante. Das votações, guardamos quais frases você já viu, por até dois dias, e não qual você escolheu.</li>
+<li><strong>Denúncias de frases do dia</strong>: o código de quem denunciou, enquanto a frase existir.</li>
+<li><strong>Denúncias na sala</strong>: o motivo, o código de quem denunciou, o nome e o código de quem foi denunciado e as últimas mensagens da sala, com o nome de quem escreveu. Só a nossa equipe vê, e apagamos tudo depois de 90 dias.</li>
 <li><strong>Quantas partidas terminam por dia</strong>, só em números, sem nada sobre quem jogou.</li>
 <li><strong>Bloqueios</strong>: o nome e o código de quem foi impedido de jogar, enquanto o bloqueio valer.</li>
 </ul>
@@ -111,7 +115,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <p>Hoje não há propaganda, e não vendemos dados. Se isso mudar, esta página muda antes.</p>
 <h2>Seus direitos</h2>
 <p>Em <strong>Minha conta</strong>, dentro do jogo, você vê os seus dados, troca o nome e apaga a conta na hora. Também dá para pedir pelo contato acima. Seu nome, seu código e o e-mail informado ficam guardados até você apagar.</p>
-<p>Apagar a conta não apaga as denúncias dos últimos 90 dias nem os bloqueios. O código da conta Google, sem o nome, fica guardado por até dois dias, para denúncias que ainda cheguem. Se a conta foi denunciada ou bloqueada, ele fica enquanto a denúncia ou o bloqueio existir. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
+<p>Apagar a conta apaga na hora as suas frases do dia, mas não as denúncias dos últimos 90 dias nem os bloqueios. O código da conta Google, sem o nome, fica guardado por até dois dias, para denúncias que ainda cheguem. Se a conta foi denunciada ou bloqueada, ele fica enquanto a denúncia ou o bloqueio existir. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
 <h2>Crianças e adolescentes</h2>
 <p>O AcroTime não é feito para menores de 13 anos. De 13 a 17, jogue com a autorização de um responsável. Se você é responsável por alguém que usou o jogo sem permissão, fale com a gente para apagarmos os dados.</p>`,
   },
@@ -130,6 +134,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <li>Você responde pelas suas frases, mensagens e pelo nome que escolher, e precisa seguir as <a href="/regras-do-chat">regras do chat</a>.</li>
 <li>O que você escreve continua sendo seu. Você permite que a gente mostre isso aos jogadores da sala, porque o jogo depende disso.</li>
 <li>No fim da partida, qualquer jogador da sala pode compartilhar uma imagem com a frase mais votada. O nome do autor só aparece na imagem que ele mesmo compartilha.</li>
+<li>No Acrotime do dia, você permite que a frase apareça na votação, sem o seu nome, e no resultado, com o seu nome no jogo, para qualquer visitante. Frase denunciada por mais de uma pessoa fica escondida até a gente conferir.</li>
 <li>Podemos remover conteúdo e impedir o acesso de quem desrespeitar as regras.</li>
 </ul>
 <h2>O que não vale</h2>

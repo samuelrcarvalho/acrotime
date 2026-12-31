@@ -4,20 +4,10 @@ import { confete, h, rabisco, rosto, simbolo, sino } from './dom.js'
 import { cartaz, mandarCartaz } from './cartaz.js'
 import { caminhoDoGrupo, convidar, grupoValido, novoGrupo } from './convite.js'
 import { criarConversa } from './conversa.js'
+import { MOTIVOS } from './motivos.js'
 import { lerFrase } from './sigla.js'
 import { mudarSom, somLigado, tocar } from './som.js'
 
-const MOTIVOS = {
-  vazia: 'Escreva uma frase.',
-  longa: 'Frase longa demais: o limite é 120 caracteres.',
-  bloqueada: 'Essa frase tem uma palavra que não é aceita.',
-  nao_comeca_com_letra: 'Toda palavra precisa começar com letra.',
-  ignoradas_demais: 'Tem palavrinhas demais ("de", "o", "que"...).',
-  iniciais: 'As iniciais não formam a sigla.',
-  tamanho: 'O nome precisa ter de 3 a 16 caracteres.',
-  bloqueado: 'Esse nome não é aceito.',
-  email: 'Esse e-mail parece incompleto. Confira ou deixe em branco.',
-}
 const ERROS = {
   mensagem_invalida: 'O servidor não entendeu a mensagem.',
   fora_de_fase: 'O tempo dessa fase já acabou.',
@@ -162,6 +152,9 @@ function salas() {
   return quadro
 }
 
+const doDia = () =>
+  h('p', { className: 'convite' }, 'Com pouco tempo? ', h('a', { href: '/dia' }, 'Jogue o Acrotime do dia'), ': uma sigla só, sem relógio.')
+
 const rodape = () =>
   h('nav', { className: 'fraco rodape', 'aria-label': 'Sobre o jogo' },
     ...[['/', 'Início'], ['/como-jogar', 'Como jogar'], ['/regras-do-chat', 'Regras do chat'], ['/privacidade', 'Privacidade'], ['/termos', 'Termos']]
@@ -210,7 +203,7 @@ function showLogin() {
         if (res.status === 429) return CHEIO
         return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível entrar. Tente de novo.'
       }, h('div', { className: 'cadastro' }, email, grupo === null && salas()), grupo === null),
-      comGoogle('Para usar o mesmo nome em outro aparelho:'), rodape()),
+      grupo === null && doDia(), comGoogle('Para usar o mesmo nome em outro aparelho:'), rodape()),
   )
 }
 function showNick() {
@@ -360,6 +353,7 @@ function trocarSala() {
         salas(),
         h('button', { className: 'principal' }, 'Jogar'),
         botaoAmigos(),
+        doDia(),
         h('p', { className: 'fraco' }, 'Seu lugar na partida que você deixou fica guardado por 1 minuto.'))),
   )
 }
