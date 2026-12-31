@@ -203,7 +203,7 @@ interface Acesso {
 export async function diaApi(route: string, db: D1Database, pack: LanguagePack, body: Record<string, unknown>, { user, bloqueado, limitado }: Acesso): Promise<Response> {
   const agora = Date.now()
   if (route === 'GET /api/dia') {
-    return json({ ...(await lerDia(db, pack, user?.id ?? null, agora)), apelido: user?.nick ?? null, bloqueado })
+    return json({ ...(await lerDia(db, pack, user?.id ?? null, agora)), apelido: user?.nick ?? null, termos: (user?.termos ?? null) !== null, bloqueado })
   }
   if (!['POST /api/dia/frase', 'POST /api/dia/votacao', 'POST /api/dia/voto', 'POST /api/dia/denuncia'].includes(route)) return empty(404)
   if (!user) return empty(401)
@@ -213,6 +213,7 @@ export async function diaApi(route: string, db: D1Database, pack: LanguagePack, 
   switch (route) {
     case 'POST /api/dia/frase': {
       if (typeof dia !== 'string' || typeof texto !== 'string') return empty(400)
+      if (user.termos === null) return json({ motivo: 'termos' }, 403)
       const r = await enviarFrase(db, pack, user.id, dia, texto, agora)
       return r.ok ? json({ texto: r.texto }) : json({ motivo: r.motivo }, r.motivo === 'outro_dia' || r.motivo === 'ja_enviou' ? 409 : 400)
     }

@@ -96,6 +96,26 @@ describe('denúncia e bloqueio', () => {
     expect(JSON.stringify(minhas[0])).not.toContain(a.userId)
   })
 
+  test('leva as frases da pessoa, até as da rodada que acabou de passar', async () => {
+    const a = await login('leitora')
+    const b = await login('autora')
+    const sa = await connect(a.cookie)
+    await connect(b.cookie)
+    const [nome] = await env.LOBBY.get(env.LOBBY.idFromName('pt-BR')).roomsOf(b.userId)
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(nome!)), (instance) => {
+      const { state } = (instance as any).saved
+      state.phrases = [{ id: 'p2', authorId: b.userId, text: 'frase de agora', at: 1 }]
+      state.previousPhrases = [{ id: 'p1', authorId: b.userId, text: 'frase feia', at: 1 }, { id: 'p0', authorId: a.userId, text: 'frase minha', at: 1 }]
+    })
+    sa.send({ tipo: 'denunciar', jogadorId: b.userId, motivo: 'ofensa' })
+    await sa.next('denuncia_recebida')
+    const { headers } = await entrar()
+    const { conversa } = (await painel(headers)).denuncias.find((d: any) => d.denunciadoId === b.userId)
+    const textos = conversa.map((m: any) => m.texto)
+    expect(textos).toEqual(expect.arrayContaining(['Frase na partida: frase feia', 'Frase na partida: frase de agora']))
+    expect(textos).not.toContain('Frase na partida: frase minha')
+  })
+
   test('não dá para denunciar a si mesmo, robô ou quem não está na sala', async () => {
     const a = await login('ana')
     const s = await connect(a.cookie)

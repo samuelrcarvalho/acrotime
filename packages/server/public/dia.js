@@ -3,6 +3,7 @@
 import { h } from './dom.js'
 import { MOTIVOS } from './motivos.js'
 import { lerFrase } from './sigla.js'
+import { aceite } from './termos.js'
 
 const tela = document.getElementById('dia')
 const FALHA = 'Não deu certo. Confira a conexão e tente de novo.'
@@ -21,8 +22,8 @@ async function api(method, path, body) {
 async function recusa(res) {
   if (res.status === 429) return 'Muitos pedidos seguidos. Espere um minuto.'
   if (res.status === 401) return 'Sua entrada venceu. Recarregue a página.'
-  if (res.status === 403) return BLOQUEADO
   const { motivo } = await res.json().catch(() => ({}))
+  if (res.status === 403) return MOTIVOS[motivo] ?? BLOQUEADO
   if (motivo === 'outro_dia') return MUDOU
   if (motivo === 'ja_enviou') return 'Sua frase de hoje já foi enviada. Recarregue a página para ver.'
   return MOTIVOS[motivo] ?? FALHA
@@ -44,24 +45,36 @@ function desenhar() {
   tela.replaceChildren(hoje(), dados.bloqueado ? '' : votar(), dados.ontem ? ontem(dados.ontem) : '')
 }
 
-/** Campo do nome, só para quem ainda não tem um. `garantir` devolve o erro, ou null se já há nome. */
-function campoDoNome() {
-  if (dados.apelido !== null) return { campo: null, garantir: async () => null }
+/** Campo do nome e aviso dos termos, só para quem precisa deles. `garantir` devolve o erro, ou null se está tudo certo. */
+function campoDoNome(aviso) {
+  if (dados.apelido !== null && dados.termos) return { campo: null, garantir: async () => null }
   const nome = h('input', { required: true, maxLength: 40, autocomplete: 'nickname' })
   return {
-    campo: h('label', { className: 'nome' }, 'Seu nome no jogo', nome),
+    campo: h('div', { className: 'nome' }, dados.apelido === null && h('label', {}, 'Seu nome no jogo', nome), aceite(aviso)),
     garantir: async () => {
-      if (dados.apelido !== null) return null
-      // Quem entrou com o Google e ainda não escolheu nome já tem sessão.
-      let res = await api('PUT', '/api/apelido', { apelido: nome.value })
-      if (res.status === 401) res = await api('POST', '/auth/anonimo', { apelido: nome.value })
-      if (!res.ok) return recusa(res)
-      dados.apelido = (await res.json()).apelido
-      // O outro formulário também pedia o nome.
+      if (dados.apelido === null) {
+        const falhou = await darNome(nome.value)
+        if (falhou) return falhou
+      }
+      if (!dados.termos) {
+        const res = await api('POST', '/api/termos')
+        if (!res.ok) return recusa(res)
+        dados.termos = true
+      }
+      // O outro formulário também pedia.
       for (const el of tela.querySelectorAll('.nome')) el.remove()
       return null
     },
   }
+}
+
+async function darNome(apelido) {
+  // Quem entrou com o Google e ainda não escolheu nome já tem sessão.
+  let res = await api('PUT', '/api/apelido', { apelido })
+  if (res.status === 401) res = await api('POST', '/auth/anonimo', { apelido, termos: true })
+  if (!res.ok) return recusa(res)
+  dados.apelido = (await res.json()).apelido
+  return null
 }
 
 function hoje() {
@@ -80,7 +93,7 @@ function hoje() {
 }
 
 function escrever(letras) {
-  const { campo: nome, garantir } = campoDoNome()
+  const { campo: nome, garantir } = campoDoNome('Ao enviar')
   const erro = h('p', { role: 'alert' })
   const dica = h('p', { className: 'dica', id: 'dica' })
   const enviar = h('button', { className: 'principal', disabled: true }, 'Enviar frase')
@@ -148,7 +161,7 @@ function votar() {
     recado('Você já votou tudo o que podia hoje. Amanhã tem mais.')
     return secao
   }
-  const { campo: nome, garantir } = campoDoNome()
+  const { campo: nome, garantir } = campoDoNome('Ao votar')
   const comecar = h('button', { className: 'principal' }, 'Votar')
   corpo.append(
     h('p', {}, 'Compare até quatro frases, sem saber de quem são, e escolha a melhor.'),

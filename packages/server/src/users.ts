@@ -6,9 +6,11 @@ export interface User {
   nick: string | null
   /** Versão das sessões que valem. */
   versao: number
+  /** Quando aceitou os termos; null em quem ainda não aceitou. */
+  termos: number | null
 }
 
-const COLUMNS = 'id, apelido AS nick, sessao AS versao'
+const COLUMNS = 'id, apelido AS nick, sessao AS versao, termos_em AS termos'
 /** Marcador que ocupa a coluna do Google em quem entrou sem conta. */
 const SEM_CONTA = 'anonimo:'
 const DIA_MS = 24 * 60 * 60 * 1000
@@ -20,13 +22,14 @@ export function lerEmail(raw: string): string | null {
 }
 
 /** Quem entra só com o nome, com ou sem e-mail. */
-export async function createGuest(db: D1Database, nick: string, email: string | null, now: number): Promise<User> {
+export async function createGuest(db: D1Database, nick: string, email: string | null, aceitou: boolean, now: number): Promise<User> {
+  const termos = aceitou ? now : null
   const id = crypto.randomUUID()
   await db.batch([
-    db.prepare('INSERT INTO usuarios (id, google_sub, apelido, criado_em) VALUES (?, ?, ?, ?)').bind(id, SEM_CONTA + id, nick, now),
+    db.prepare('INSERT INTO usuarios (id, google_sub, apelido, criado_em, termos_em) VALUES (?, ?, ?, ?, ?)').bind(id, SEM_CONTA + id, nick, now, termos),
     ...(email ? [db.prepare('INSERT INTO cadastros (usuario_id, email, criado_em) VALUES (?, ?, ?)').bind(id, email, now)] : []),
   ])
-  return { id, nick, versao: 0 }
+  return { id, nick, versao: 0, termos }
 }
 
 async function findOrCreateUser(db: D1Database, googleSub: string, now: number): Promise<User> {
@@ -90,7 +93,7 @@ export async function apagarUsuario(db: D1Database, id: string, now: number): Pr
     ...apagarDoDia(db, id),
     db.prepare('DELETE FROM cadastros WHERE usuario_id = ?').bind(id),
     db.prepare('DELETE FROM usuarios WHERE id = ? AND google_sub LIKE ?').bind(id, `${SEM_CONTA}%`),
-    db.prepare('UPDATE usuarios SET apelido = NULL, apagada_em = ?, sessao = sessao + 1 WHERE id = ?').bind(now, id),
+    db.prepare('UPDATE usuarios SET apelido = NULL, termos_em = NULL, apagada_em = ?, sessao = sessao + 1 WHERE id = ?').bind(now, id),
   ])
 }
 
@@ -122,6 +125,11 @@ export async function apagarContasVazias(db: D1Database, now: number): Promise<v
 
 export function getUser(db: D1Database, id: string): Promise<User | null> {
   return db.prepare(`SELECT ${COLUMNS} FROM usuarios WHERE id = ?`).bind(id).first<User>()
+}
+
+/** Vale a primeira vez. */
+export async function aceitarTermos(db: D1Database, id: string, now: number): Promise<void> {
+  await db.prepare('UPDATE usuarios SET termos_em = COALESCE(termos_em, ?) WHERE id = ?').bind(now, id).run()
 }
 
 export async function setNick(db: D1Database, id: string, nick: string): Promise<void> {

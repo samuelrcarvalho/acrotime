@@ -6,7 +6,7 @@ import { ABERTURA, SALAS, simboloDe } from '../src/site/salas'
 import { call, ORIGIN } from './helpers'
 
 const ptBR = getPack('pt-BR')!
-const FIXAS = ['/', '/como-jogar', '/regras-do-chat', '/privacidade', '/termos']
+const FIXAS = ['/', '/como-jogar', '/regras-do-chat', '/protecao-infantil', '/apagar-conta', '/privacidade', '/termos']
 const caminhos = [...FIXAS, '/salas/geral', ...ptBR.universes.map((u) => `/salas/${u.id}`)]
 const ler = async (path: string) => {
   const res = await call('GET', path)

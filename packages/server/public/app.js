@@ -5,6 +5,7 @@ import { cartaz, mandarCartaz } from './cartaz.js'
 import { caminhoDoGrupo, convidar, grupoValido, novoGrupo } from './convite.js'
 import { criarConversa } from './conversa.js'
 import { MOTIVOS } from './motivos.js'
+import { aceite } from './termos.js'
 import { lerFrase } from './sigla.js'
 import { mudarSom, somLigado, tocar } from './som.js'
 
@@ -45,7 +46,7 @@ async function start() {
 }
 
 const BLOQUEADO = 'Seu acesso foi bloqueado por desrespeitar as regras do chat.'
-const proceed = (user) => (user.bloqueado ? showBlocked() : user.apelido === null ? showNick() : play())
+const proceed = (user) => (user.bloqueado ? showBlocked() : user.apelido === null ? showNick() : user.aceitar ? showTermos() : play())
 
 function textForm(label, button, onSubmit, extra, amigos = false) {
   const input = h('input', { 'aria-label': label, placeholder: label, required: true, maxLength: 40 })
@@ -198,11 +199,11 @@ function showLogin() {
     h('div', { className: 'entrar' },
       grupo !== null && chamado(),
       textForm('Seu nome', 'Jogar', async (apelido, comAmigos) => {
-        const res = await api('POST', '/auth/anonimo', { apelido, email: email.value })
+        const res = await api('POST', '/auth/anonimo', { apelido, email: email.value, termos: true })
         if (res.ok) return grupo === null ? jogarEm(comAmigos) : play()
         if (res.status === 429) return CHEIO
         return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível entrar. Tente de novo.'
-      }, h('div', { className: 'cadastro' }, email, grupo === null && salas()), grupo === null),
+      }, h('div', { className: 'cadastro' }, email, aceite('Ao entrar'), grupo === null && salas()), grupo === null),
       grupo === null && doDia(), comGoogle('Para usar o mesmo nome em outro aparelho:'), rodape()),
   )
 }
@@ -212,10 +213,23 @@ function showNick() {
     h('h2', {}, 'Como quer ser chamado?'),
     textForm('Apelido', 'Jogar', async (apelido) => {
       const res = await api('PUT', '/api/apelido', { apelido })
-      if (res.ok) return play()
+      if (res.ok) return start()
       return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível salvar.'
     }),
   )
+}
+
+/** Para quem já tinha conta antes de o aceite existir, ou acabou de entrar com o Google. */
+function showTermos() {
+  const error = h('p', { role: 'alert' })
+  const botao = h('button', { type: 'button', className: 'principal', onclick: async () => {
+    botao.disabled = true
+    const res = await api('POST', '/api/termos').catch(() => null)
+    if (res?.ok) return play()
+    botao.disabled = false
+    error.textContent = 'Não deu certo. Confira a conexão e tente de novo.'
+  } }, 'Aceitar e jogar')
+  mostrar(logo(), h('h2', {}, 'Antes de jogar'), aceite('Ao continuar'), botao, error, rodape())
 }
 
 // --- jogo ---
@@ -224,7 +238,7 @@ const topo = h('header', { id: 'topo' })
 const acao = h('section', { id: 'acao' })
 const aviso = h('p', { id: 'aviso', role: 'status' })
 const placar = h('section', { id: 'placar' })
-const conversa = criarConversa({ enviar: (texto) => send({ tipo: 'conversar', texto }), denunciar: (jogadorId, motivo) => send({ tipo: 'denunciar', jogadorId, motivo }), rostoDe: (id) => faceOf(id) })
+const conversa = criarConversa({ enviar: (texto) => send({ tipo: 'conversar', texto }), denunciar: (jogadorId, motivo) => send({ tipo: 'denunciar', jogadorId, motivo }), rostoDe: (id) => faceOf(id), nomeDe: (id) => vistos.get(id)?.apelido, aoMudar: () => ['resultado', 'podio'].includes(game?.fase) && drawAction() })
 /** No computador, a coluna da direita; no celular, some e deixa o placar no pé e a conversa por cima. */
 const lado = h('aside', { id: 'lado' }, placar, conversa.painel)
 /** Recado abaixo da ação; os de recusa saem em vermelho. */
@@ -281,7 +295,9 @@ function connect() {
     // Se a sessão acabou, insistir não adianta: volta para o login.
     const session = await api('GET', '/api/eu').catch(() => null)
     if (session?.status === 401) return showLogin()
-    if (session?.ok && (await session.json()).bloqueado) return showBlocked()
+    const user = session?.ok ? await session.json() : null
+    if (user?.bloqueado) return showBlocked()
+    if (user?.aceitar) return showTermos()
     setTimeout(() => ws === socket && connect(), wait * 1000)
   }
 }
@@ -372,7 +388,7 @@ function receive(msg) {
     mandando = false
     avisar('')
     conversa.comecar(me)
-    app.replaceChildren(topo, acao, aviso, lado)
+    app.replaceChildren(topo, acao, aviso, lado, conversa.janela)
     drawAll()
     return anunciar()
   }
@@ -423,7 +439,9 @@ function receive(msg) {
     case 'conversa':
       return conversa.receber(msg.mensagens, msg.anteriores)
     case 'denuncia_recebida':
-      return conversa.denunciada(msg.jogadorId)
+      conversa.denunciada(msg.jogadorId)
+      // No celular a conversa pode estar fechada.
+      return avisar('Denúncia enviada. Obrigado por avisar.')
     case 'conversa_recusada':
       return conversa.recusar(msg.motivo)
     case 'retomada':
@@ -607,18 +625,27 @@ function results() {
       const tags = [f.maisVotada && 'mais votada', f.maisRapida && 'mais rápida', f.anulada && 'não votou, não pontua'].filter(Boolean)
       return h('li', { style: `--i:${i}` },
         h('div', { className: `papel${f.maisVotada ? ' vencedora' : ''}` },
-          h('div', { className: 'linha' }, h('strong', {}, f.texto), h('span', { className: 'carimbo' }, `${f.votos} ${f.votos === 1 ? 'voto' : 'votos'}`)),
-          h('div', { className: 'autor' }, faceOf(f.autorId), h('span', {}, nameOf(f.autorId)), h('b', {}, `+${f.pontos}`)),
+          h('div', { className: 'linha' }, h('strong', {}, conversa.silenciado(f.autorId) ? ESCONDIDA : f.texto), h('span', { className: 'carimbo' }, `${f.votos} ${f.votos === 1 ? 'voto' : 'votos'}`)),
+          h('div', { className: 'autor' }, faceOf(f.autorId), autorDe(f.autorId), h('b', {}, `+${f.pontos}`)),
           tags.length > 0 && h('p', { className: 'fraco' }, tags.join(' · '))))
     })),
   ]
+}
+
+const ESCONDIDA = 'Frase de alguém que você silenciou.'
+
+/** O nome de outra pessoa abre Silenciar e Denunciar; o próprio e o de robô, não. */
+function autorDe(id) {
+  const p = vistos.get(id)
+  if (!p || p.robo || id === me) return h('span', {}, nameOf(id))
+  return h('button', { type: 'button', className: 'quem-escreveu', 'aria-label': `${p.apelido}: silenciar ou denunciar`, onclick: () => conversa.escolherAcao(id, p.apelido) }, p.apelido)
 }
 
 function podium() {
   return [
     game.campeoes.length > 0 && confete(),
     h('div', { className: 'podio' }, ...game.campeoes.map(faceOf)),
-    game.melhorFrase && destaque(game.melhorFrase),
+    game.melhorFrase && !conversa.silenciado(game.melhorFrase.autorId) && destaque(game.melhorFrase),
     h('p', { className: 'recado' }, 'A próxima partida começa sozinha.'),
   ].filter(Boolean)
 }
@@ -638,7 +665,7 @@ function destaque(frase) {
     h('div', { className: 'papel vencedora' },
       h('small', {}, `${frase.sigla}: ${frase.tema}`),
       h('strong', {}, frase.texto),
-      h('small', {}, minha ? 'Sua!' : `De ${frase.apelido}`)),
+      h('small', { className: 'de' }, minha ? 'Sua!' : 'De', !minha && autorDe(frase.autorId))),
     botao)
 }
 

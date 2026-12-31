@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#1746a2" />
+    <title>Sem conexão | AcroTime</title>
+    <!-- Tudo aqui dentro: sem internet, nenhum outro arquivo carrega. -->
+    <style>
+      body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; background: #1746a2; color: #fff; font: 1.2rem/1.4 'Patrick Hand', 'Comic Sans MS', cursive; text-align: center; }
+      h1 { margin: 0; color: #ffd400; font-size: 2rem; }
+      p { margin: 0; max-width: 32ch; }
+      button { min-height: 56px; padding: 0 28px; border: 0; border-radius: 12px 18px 11px 19px; background: #ffd400; color: #111; font: inherit; }
+      :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <h1>Sem conexão</h1>
+    <p>O AcroTime é jogado ao vivo e precisa de internet. Confira a conexão e tente de novo.</p>
+    <button type="button" onclick="location.reload()">Tentar de novo</button>
+    <script>addEventListener('online', () => location.reload())</script>
+  </body>
+</html>

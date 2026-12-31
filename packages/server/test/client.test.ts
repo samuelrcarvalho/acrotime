@@ -9,10 +9,12 @@ import conversa from '../public/conversa.js?raw'
 import demo from '../public/demo.js?raw'
 import dia from '../public/dia.js?raw'
 import dom from '../public/dom.js?raw'
+import instalar from '../public/instalar.js?raw'
 import motivos from '../public/motivos.js?raw'
 import sigla from '../public/sigla.js?raw'
+import termos from '../public/termos.js?raw'
 
-const source = admin + app + cartaz + convite + conversa + demo + dia + dom + motivos + sigla
+const source = admin + app + cartaz + convite + conversa + demo + dia + dom + instalar + motivos + sigla + termos
 
 test('o cliente nunca interpreta texto de jogador como HTML', () => {
   expect(source.length).toBeGreaterThan(1000)
@@ -31,4 +33,16 @@ test('na imagem, letra mais larga que a linha não prende o desenho', () => {
   expect(linhas(ctx, 'abcdefghijkl', 900)).toEqual(['abcdefghi', 'jkl'])
   // Um emoji ocupa duas posições no texto e não pode ser partido ao meio.
   expect(linhas({ measureText: (t: string) => ({ width: t.length * 1000 }) }, '😀😀', 900)).toEqual(['😀', '😀'])
+})
+
+test('o manifesto aponta para páginas e ícones que existem, no tamanho declarado', async () => {
+  const pega = (path: string) => env.ASSETS.fetch(`https://acrotime.test${path}`)
+  const res = await pega('/manifest.webmanifest')
+  expect(res.headers.get('content-type')).toContain('manifest+json')
+  const m = await res.json<any>()
+  for (const path of [m.start_url, ...m.shortcuts.map((s: any) => s.url), '/sem-conexao', '/sw.js']) expect((await pega(path)).status, path).toBe(200)
+  for (const { src, sizes } of m.icons) {
+    const png = new DataView(await (await pega(src)).arrayBuffer())
+    expect(`${png.getUint32(16)}x${png.getUint32(20)}`, src).toBe(sizes)
+  }
 })

@@ -18,7 +18,7 @@ const MOTIVOS = {
 }
 const NA_TELA = 100
 
-export function criarConversa({ enviar, denunciar, rostoDe }) {
+export function criarConversa({ enviar, denunciar, rostoDe, nomeDe, aoMudar }) {
   let eu = null
   let mensagens = []
   let novas = 0
@@ -49,7 +49,7 @@ export function criarConversa({ enviar, denunciar, rostoDe }) {
   const janela = h('dialog', { className: 'pessoa' })
   const painel = h('section', { id: 'conversa', 'aria-label': 'Conversa' },
     h('div', { className: 'linha' }, h('h2', {}, 'Conversa'), h('button', { className: 'fechar', type: 'button', onclick: () => abrir(false) }, 'Fechar')),
-    lista, calados, recado, form, pausa, janela)
+    lista, calados, recado, form, pausa)
 
   // Quem está lendo a última mensagem continua nela quando chega outra ou quando o teclado encolhe a lista.
   let noFim = true
@@ -101,7 +101,7 @@ export function criarConversa({ enviar, denunciar, rostoDe }) {
   function escolherMotivo(id, apelido) {
     janela.replaceChildren(
       h('h2', {}, `Denunciar ${apelido}`),
-      h('p', {}, 'As últimas mensagens da sala vão junto. A pessoa não fica sabendo quem denunciou.'),
+      h('p', {}, 'As últimas mensagens da sala e as frases dessa pessoa vão junto. A pessoa não fica sabendo quem denunciou.'),
       ...Object.entries(MOTIVOS).map(([motivo, texto]) => opcao(texto, () => {
         janela.close()
         if (denunciar(id, motivo) === false) recado.textContent = 'Sem conexão. Tente de novo.'
@@ -113,6 +113,7 @@ export function criarConversa({ enviar, denunciar, rostoDe }) {
   function silenciar(id, apelido) {
     silenciados.set(id, apelido)
     desenhar()
+    aoMudar()
   }
 
   function desenhar() {
@@ -127,7 +128,7 @@ export function criarConversa({ enviar, denunciar, rostoDe }) {
           m.texto))
     }))
     calados.replaceChildren(...[...silenciados].map(([id, apelido]) =>
-      h('p', {}, `Você silenciou ${apelido}. `, h('button', { type: 'button', onclick: () => { silenciados.delete(id); desenhar() } }, 'Desfazer'))))
+      h('p', {}, `Você silenciou ${apelido}. `, h('button', { type: 'button', onclick: () => { silenciados.delete(id); desenhar(); aoMudar() } }, 'Desfazer'))))
     if (noFim) descer()
   }
 
@@ -143,11 +144,16 @@ export function criarConversa({ enviar, denunciar, rostoDe }) {
   return {
     painel,
     botao,
+    /** Fica fora do painel: no celular ele está escondido durante o resultado. */
+    janela,
+    escolherAcao,
+    silenciado: (id) => silenciados.has(id),
     escrevendo: () => document.activeElement === campo && campo.value !== '',
     /** Entrou ou voltou: o servidor manda as últimas em seguida. */
     comecar(id) {
       eu = id
       mensagens = []
+      janela.close()
       recado.textContent = ''
       contar(0)
       desenhar()
@@ -164,7 +170,7 @@ export function criarConversa({ enviar, denunciar, rostoDe }) {
     },
     /** O servidor guardou a denúncia: quem denunciou também deixa de ver a pessoa. */
     denunciada(id) {
-      const apelido = mensagens.find((m) => m.autorId === id)?.apelido
+      const apelido = mensagens.find((m) => m.autorId === id)?.apelido ?? nomeDe(id)
       if (apelido) silenciar(id, apelido)
       recado.textContent = 'Denúncia enviada. Obrigado por avisar.'
     },
@@ -180,7 +186,8 @@ export function criarConversa({ enviar, denunciar, rostoDe }) {
       // A mesma fase é anunciada de novo quando todos terminam: aí não fecha na cara de quem conversa.
       if (nome !== faseAtual && (nome === 'escrita' || parada)) {
         abrir(false)
-        janela.close()
+        // O resultado dura poucos segundos: quem abriu a janela nele termina de denunciar na escrita.
+        if (parada) janela.close()
       }
       faseAtual = nome
     },

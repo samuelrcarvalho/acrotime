@@ -21,6 +21,7 @@ export async function login(name: string, nick = name): Promise<{ cookie: string
   const cookie = cookieOf(res)
   const { id } = await res.json<{ id: string }>()
   await call('PUT', '/api/apelido', { body: { apelido: nick }, headers: { cookie } })
+  await call('POST', '/api/termos', { headers: { cookie } })
   return { cookie, userId: id }
 }
 

@@ -392,3 +392,16 @@ describe('frase da partida de quem foi bloqueado', () => {
     expect(sim.s.best).toBeNull()
   })
 })
+
+test('as frases da rodada ficam guardadas durante a seguinte, até na partida nova', () => {
+  const sim = new Sim(4)
+  sim.join('a')
+  for (const rodada of [1, 6]) {
+    sim.s.round = rodada
+    sim.playRound('a')
+    const { phrases } = sim.s
+    sim.until('escrita')
+    expect(sim.s.previousPhrases).toEqual(phrases)
+    expect(sim.s.phrases).toEqual([])
+  }
+})

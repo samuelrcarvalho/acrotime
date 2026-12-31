@@ -65,6 +65,7 @@ header a, footer a { padding-block: 8px; }
 .texto { max-width: 68ch; display: grid; gap: 14px; }
 .texto h2 { margin: 18px 0 0; }
 .texto ul { padding-left: 1.2em; list-style: disc; display: grid; gap: 8px; }
+.texto ol { padding-left: 1.4em; list-style: decimal; display: grid; gap: 8px; }
 .texto .principal { justify-self: start; margin-top: 10px; }
 .rascunho { padding: 10px 14px; background: var(--bilhete); border-radius: 3px; }
 footer { align-self: end; padding-top: 14px; border-top: 2px solid var(--tinta); }

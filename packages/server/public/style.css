@@ -105,6 +105,8 @@ button.papel:disabled { background: #fff; color: #475070; border: 2px dashed #8d
 .vencedora { outline: 4px solid var(--amarelo); }
 .autor { display: flex; align-items: center; gap: 8px; font-size: 1rem; overflow-wrap: anywhere; }
 .autor .rosto { width: 32px; height: 32px; }
+.de { display: flex; white-space: nowrap; align-items: center; gap: 0.3em; }
+.quem-escreveu { width: auto; min-height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; }
 .autor b { margin-left: auto; font: 1.333rem/1 var(--titulo); }
 .carimbo { flex: none; padding: 0 8px; border: 2px solid var(--azul); border-radius: 6px; color: var(--azul); font-size: 0.905rem; rotate: 3deg; }
 .revela .carimbo { animation: carimba 0.3s calc(0.4s + var(--i) * 0.15s) backwards; }
@@ -191,9 +193,9 @@ button.papel:disabled { background: #fff; color: #475070; border: 2px dashed #8d
 }
 .pessoa::backdrop { background: #12307a66; }
 .pessoa[open] { display: grid; gap: 10px; }
-#conversa .pessoa button { min-height: 48px; padding: 6px 14px; border: 2px solid var(--tinta); border-radius: 8px; background: #fff; text-align: left; }
-#conversa .pessoa button:hover { background: var(--bilhete); }
-#conversa .pessoa .cancelar { border-color: transparent; background: none; text-align: center; text-decoration: underline; }
+.pessoa button { font: inherit; color: inherit; cursor: pointer; min-height: 48px; padding: 6px 14px; border: 2px solid var(--tinta); border-radius: 8px; background: #fff; text-align: left; }
+.pessoa button:hover { background: var(--bilhete); }
+.pessoa .cancelar { border-color: transparent; background: none; text-align: center; text-decoration: underline; }
 
 /* escolha da sala */
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }

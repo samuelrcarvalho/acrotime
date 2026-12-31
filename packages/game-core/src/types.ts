@@ -51,6 +51,8 @@ export interface MatchState {
   submissions: Record<string, { text: string; at: number }>
   /** Já embaralhadas; os ids não revelam o autor. */
   phrases: Phrase[]
+  /** As da rodada anterior, para uma denúncia feita logo depois do resultado. */
+  previousPhrases?: Phrase[]
   votes: Record<string, string>
   /** Horário em que cada robô age na fase atual. */
   botPlan: Record<string, number>

@@ -297,7 +297,7 @@ class Match {
   // --- fases ---
 
   start(humans: Player[]) {
-    this.s = { ...emptyState(), players: humans, usedAcronyms: this.s.usedAcronyms ?? [] }
+    this.s = { ...emptyState(), players: humans, usedAcronyms: this.s.usedAcronyms ?? [], phrases: this.s.phrases }
     this.startRound(1)
   }
 
@@ -331,6 +331,7 @@ class Match {
     s.universe = theme.universe
     s.usedThemes.push(s.theme)
     s.submissions = {}
+    s.previousPhrases = s.phrases
     s.phrases = []
     s.votes = {}
     s.botPlan = {}

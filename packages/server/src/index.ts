@@ -9,7 +9,7 @@ import { nomeDaSalaDeAmigos } from './lobby'
 import { CLOSE_FULL } from './room'
 import { simboloDe } from './site/salas'
 import {
-  apagarContasVazias, apagarUsuario, cancelarSessoes, createGuest, entrarComGoogle, getUser, lerConta, lerEmail, setNick, type User,
+  aceitarTermos, apagarContasVazias, apagarUsuario, cancelarSessoes, createGuest, entrarComGoogle, getUser, lerConta, lerEmail, setNick, type User,
 } from './users'
 
 /** Único idioma do MVP. */
@@ -75,12 +75,12 @@ async function signIn(req: Request, env: Env, load: () => Promise<User>, inicio?
   const user = await load()
   const [token, bloqueado] = await Promise.all([createSession(user.id, env.SESSION_SECRET, { versao: user.versao, inicio }), estaBloqueado(env.DB, user.id)])
   return Response.json(
-    { id: user.id, apelido: user.nick, ...(bloqueado && { bloqueado }) },
+    { id: user.id, apelido: user.nick, ...(bloqueado && { bloqueado }), ...(user.termos === null && { aceitar: true }) },
     { headers: { 'set-cookie': sessionCookie(req, token) } })
 }
 
 async function guestLogin(req: Request, env: Env): Promise<Response> {
-  const { apelido, email: informado = '' } = await readBody(req)
+  const { apelido, email: informado = '', termos } = await readBody(req)
   if (typeof apelido !== 'string') return empty(400)
   const check = checkNick(apelido, pack)
   if (!check.ok) return Response.json({ motivo: check.reason }, { status: 400 })
@@ -89,7 +89,7 @@ async function guestLogin(req: Request, env: Env): Promise<Response> {
   const email = typeof informado === 'string' ? lerEmail(informado) : null
   if (!semEmail && !email) return Response.json({ motivo: 'email' }, { status: 400 })
   if (await overLimit(req, env.LIMITE_ENTRADAS)) return empty(429)
-  return signIn(req, env, () => createGuest(env.DB, check.nick, email, Date.now()))
+  return signIn(req, env, () => createGuest(env.DB, check.nick, email, termos === true, Date.now()))
 }
 
 /** `sub` já conferido. Quem jogava sem conta neste aparelho leva o nome, ou passa para a conta que já tinha. */
@@ -156,7 +156,7 @@ async function enterRoom(req: Request, env: Env): Promise<Response> {
   if (grupo !== null && !/^[a-z0-9]{10}$/.test(grupo)) return empty(400)
   const user = await currentUser(req, env)
   if (!user) return empty(401)
-  if (user.nick === null || (await estaBloqueado(env.DB, user.id))) return empty(403)
+  if (user.nick === null || user.termos === null || (await estaBloqueado(env.DB, user.id))) return empty(403)
   // Sala desconhecida ou desligada leva à geral.
   const wanted = busca.get('sala')
   const salas = await lerCatalogo(env.DB)
@@ -220,6 +220,12 @@ export default {
         await apagarUsuario(env.DB, user.id, Date.now())
         await closeGames(env, user.id)
         return new Response(null, { status: 204, headers: { 'set-cookie': sessionCookie(req, '') } })
+      }
+      case 'POST /api/termos': {
+        const user = await currentUser(req, env)
+        if (!user) return empty(401)
+        await aceitarTermos(env.DB, user.id, Date.now())
+        return empty(204)
       }
       case 'PUT /api/apelido':
         return changeNick(req, env)

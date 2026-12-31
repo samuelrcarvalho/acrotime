@@ -123,18 +123,21 @@ ${p.oculta ? html`<meta name="robots" content="noindex">` : null}
 <meta property="og:image" content="${origin}/cartao.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1746a2">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icones/180.png">
 <link rel="icon" href="/icone.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&amp;family=Patrick+Hand&amp;display=swap">
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/site.css">
+<script type="module" src="/instalar.js"></script>
 ${p.amostra ? html`<script type="module" src="/demo.js"></script>` : null}
 </head>
 <body>
 <main>
 <header><a class="marca" href="/">AcroTime</a><nav aria-label="Principal"><a href="/como-jogar">Como jogar</a><a href="/jogar">Jogar</a></nav></header>
 ${p.corpo}
-<footer><nav aria-label="Rodapé"><a href="/como-jogar">Como jogar</a><a href="/regras-do-chat">Regras do chat</a><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a></nav></footer>
+<footer><nav aria-label="Rodapé"><a href="/como-jogar">Como jogar</a><a href="/regras-do-chat">Regras do chat</a><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a><a href="/protecao-infantil">Proteção infantil</a></nav></footer>
 </main>
 </body>
 </html>`

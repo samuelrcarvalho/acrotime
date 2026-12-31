@@ -9,5 +9,6 @@ export const MOTIVOS = {
   iniciais: 'As iniciais não formam a sigla.',
   tamanho: 'O nome precisa ter de 3 a 16 caracteres.',
   bloqueado: 'Esse nome não é aceito.',
+  termos: 'Aceite os termos para escrever. Recarregue a página.',
   email: 'Esse e-mail parece incompleto. Confira ou deixe em branco.',
 }

@@ -233,6 +233,14 @@ nome, visual ou conteúdo de jogos existentes.
 - Frases somem em 30 dias ou com a conta; quem votou em qual não é guardado. Ao passar para a conta Google, vão junto.
 - Limite por rede em `LIMITE_DIA`. Limitação conhecida: sem conta obrigatória, dá para votar de novo com outro nome.
 
+### 4.7 Aceite e proteção [decidido]
+
+- Ninguém entra em sala nem escreve a frase do dia sem aceitar os termos (`usuarios.termos_em`). Quem entra só com o
+  nome aceita no próprio botão, com o aviso ao lado; quem já tinha conta ou entra com o Google vê uma tela.
+- Silenciar e denunciar abrem pelo nome na conversa e embaixo da frase, no resultado e no pódio. Silenciar também
+  esconde as frases. A denúncia leva a conversa e as frases da pessoa, inclusive as da rodada anterior.
+- `/protecao-infantil` e `/apagar-conta` são exigências da Play Store.
+
 ## 5. Como é construído
 
 ### 5.1 Caminhos considerados
@@ -305,6 +313,12 @@ Tudo em TypeScript, num repositório só, com três pacotes:
   escolhida à mão, ou pelo resultado do Acrotime do dia (§4.6).
 - Em seguida, nesta ordem: AdSense (nunca na
   escrita, na votação ou no chat); amigos e salas privadas. Assinatura está fora por enquanto.
+
+### 5.2.3 Site instalável [decidido]
+
+- Manifesto, ícones em `public/icones` e `sw.js`, que só mostra `/sem-conexao` quando a internet cai. Nada do jogo é
+  guardado no aparelho, para uma versão velha nunca ficar no caminho.
+- É a base do app Android, que vai abrir este mesmo site.
 
 ### 5.3 Conversa entre cliente e sala [proposta]
 

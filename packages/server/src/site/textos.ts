@@ -70,7 +70,8 @@ export const LEITURAS: Record<string, Leitura> = {
 <ul>
 <li>Ofender, ameaçar ou perseguir alguém.</li>
 <li>Preconceito de qualquer tipo.</li>
-<li>Conteúdo sexual, ainda mais envolvendo menores de idade.</li>
+<li>Conteúdo sexual.</li>
+<li>Qualquer forma de abuso ou exploração sexual de crianças e adolescentes. Veja a página de <a href="/protecao-infantil">proteção infantil</a>.</li>
 <li>Pedir ou passar telefone, endereço, escola, senha ou qualquer dado pessoal, seu ou dos outros.</li>
 <li>Propaganda, golpe ou a mesma mensagem muitas vezes.</li>
 <li>Acusar ou expor pessoas reais.</li>
@@ -82,7 +83,55 @@ export const LEITURAS: Record<string, Leitura> = {
 <li>Quem entra vê as últimas ${CHAT_HISTORY} mensagens. Elas somem quando a sala esvazia.</li>
 </ul>
 <h2>Alguém passou do limite?</h2>
-<p>Toque no nome da pessoa, na conversa. <strong>Silenciar</strong> esconde as mensagens dela só para você. <strong>Denunciar</strong> envia as últimas mensagens da sala para a nossa equipe, que pode bloquear a pessoa. Ela não fica sabendo quem denunciou.</p>`,
+<p>Toque no nome da pessoa, na conversa ou embaixo da frase dela no resultado. <strong>Silenciar</strong> esconde as mensagens e as frases dela só para você. <strong>Denunciar</strong> envia as últimas mensagens da sala e as frases dessa pessoa para a nossa equipe, que pode bloquear a pessoa. Ela não fica sabendo quem denunciou.</p>`,
+  },
+  '/protecao-infantil': {
+    titulo: 'Proteção infantil',
+    descricao: 'O AcroTime proíbe abuso e exploração sexual de crianças e adolescentes. Veja como denunciar e o que fazemos.',
+    rascunho: RASCUNHO,
+    corpo: html`${aviso}
+<p>O AcroTime tem tolerância zero com abuso e exploração sexual de crianças e adolescentes. Isto vale para frases, mensagens, nomes e qualquer contato feito por meio do jogo.</p>
+<h2>É proibido</h2>
+<ul>
+<li>Publicar, pedir ou oferecer material de abuso sexual infantil, ou link para ele.</li>
+<li>Falar de crianças ou adolescentes de forma sexual, mesmo em ficção ou piada.</li>
+<li>Aliciar: ganhar a confiança de um menor com intenção sexual, pedir fotos, dados ou encontro.</li>
+<li>Ameaçar ou chantagear um menor com imagens íntimas.</li>
+</ul>
+<h2>Como denunciar</h2>
+<ul>
+<li><strong>Na partida:</strong> toque no nome da pessoa, na conversa ou embaixo da frase dela no resultado, e escolha Denunciar.</li>
+<li><strong>No Acrotime do dia:</strong> use o botão Denunciar embaixo da frase.</li>
+<li><strong>Por e-mail:</strong> ${contato}. É também o contato para assuntos de segurança infantil.</li>
+</ul>
+<p>Se uma criança corre perigo agora, ligue 190. O Disque 100 recebe denúncias de violência contra crianças e adolescentes a qualquer hora.</p>
+<h2>O que fazemos</h2>
+<p>Removemos o conteúdo, bloqueamos quem publicou e comunicamos o caso às autoridades quando a lei exigir.</p>`,
+  },
+  '/apagar-conta': {
+    titulo: 'Como apagar a conta',
+    descricao: 'Passo a passo para apagar sua conta do AcroTime e os dados dela, com ou sem o aplicativo.',
+    rascunho: RASCUNHO,
+    corpo: html`${aviso}
+<p>Você pode apagar sua conta do AcroTime quando quiser. Vale na hora e não dá para desfazer.</p>
+<h2>Pelo jogo</h2>
+<ol>
+<li>Abra <a href="/jogar">o jogo</a> no mesmo aparelho e navegador em que você joga, ou entre com a sua conta Google.</li>
+<li>Entre em uma sala e toque em <strong>Minha conta</strong>. Enquanto você escreve uma frase, o botão não aparece.</li>
+<li>Toque em <strong>Apagar minha conta</strong> e confirme.</li>
+</ol>
+<h2>Sem abrir o jogo</h2>
+<p>Escreva para ${contato} com o assunto “Apagar conta” e diga o nome que você usa no jogo. Se informou um e-mail, escreva a partir dele. Podemos fazer perguntas para confirmar que a conta é sua.</p>
+<h2>O que é apagado</h2>
+<ul>
+<li>Seu nome, o e-mail informado e as suas frases do Acrotime do dia.</li>
+</ul>
+<h2>O que fica por um tempo</h2>
+<ul>
+<li>Denúncias, por até 90 dias, e bloqueios, enquanto valerem. Servem para proteger os outros jogadores.</li>
+<li>O código da conta Google, sem o nome, por até dois dias, ou enquanto houver denúncia ou bloqueio.</li>
+</ul>
+<p>Mais detalhes na página de <a href="/privacidade">privacidade</a>.</p>`,
   },
   '/privacidade': {
     titulo: 'Privacidade',
@@ -92,7 +141,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <p>Atualizado em ${ATUALIZADO}. Responsável pelos dados: ${responsavel}. Contato: ${contato}.</p>
 <h2>O que guardamos</h2>
 <ul>
-<li><strong>Seu nome no jogo</strong>, um código aleatório que identifica você e a data em que entrou. Não pedimos nome verdadeiro nem telefone.</li>
+<li><strong>Seu nome no jogo</strong>, um código aleatório que identifica você, a data em que entrou e a data em que aceitou os termos. Não pedimos nome verdadeiro nem telefone.</li>
 <li><strong>Seu e-mail, só se você quiser informar.</strong> Serve para a gente saber quem joga e poder falar com você sobre o jogo. Não mandamos propaganda nem mostramos o e-mail a outros jogadores, e não conferimos se ele é seu.</li>
 <li><strong>Sua conta Google, só se você entrar com ela.</strong> Guardamos o código que o Google dá à sua conta, para reconhecer você em outro aparelho. O Google também envia seu nome, e-mail e foto, que não guardamos.</li>
 <li><strong>Um cookie de sessão</strong>, que serve para o jogo reconhecer você. Ele dura 30 dias, contados da sua última visita, e no máximo um ano. Sair cancela o acesso em todos os aparelhos.</li>
@@ -100,7 +149,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <li><strong>Frases, votos e mensagens da partida</strong>, apenas na sala. As frases são trocadas a cada rodada, e a conversa some quando a sala esvazia, a não ser que alguém denuncie.</li>
 <li><strong>Acrotime do dia</strong>: a sua frase, ligada ao seu código, por 30 dias, ou até você apagar a conta. Se ela ficar entre as três melhores, aparece no site no dia seguinte com o seu nome no jogo, para qualquer visitante. Das votações, guardamos quais frases você já viu, por até dois dias, e não qual você escolheu.</li>
 <li><strong>Denúncias de frases do dia</strong>: o código de quem denunciou, enquanto a frase existir.</li>
-<li><strong>Denúncias na sala</strong>: o motivo, o código de quem denunciou, o nome e o código de quem foi denunciado e as últimas mensagens da sala, com o nome de quem escreveu. Só a nossa equipe vê, e apagamos tudo depois de 90 dias.</li>
+<li><strong>Denúncias na sala</strong>: o motivo, o código de quem denunciou, o nome e o código de quem foi denunciado, as últimas mensagens da sala, com o nome de quem escreveu, e as frases recentes de quem foi denunciado. Só a nossa equipe vê, e apagamos tudo depois de 90 dias.</li>
 <li><strong>Quantas partidas terminam por dia</strong>, só em números, sem nada sobre quem jogou.</li>
 <li><strong>Bloqueios</strong>: o nome e o código de quem foi impedido de jogar, enquanto o bloqueio valer.</li>
 </ul>
@@ -114,7 +163,7 @@ export const LEITURAS: Record<string, Leitura> = {
 </ul>
 <p>Hoje não há propaganda, e não vendemos dados. Se isso mudar, esta página muda antes.</p>
 <h2>Seus direitos</h2>
-<p>Em <strong>Minha conta</strong>, dentro do jogo, você vê os seus dados, troca o nome e apaga a conta na hora. Também dá para pedir pelo contato acima. Seu nome, seu código e o e-mail informado ficam guardados até você apagar.</p>
+<p>Em <strong>Minha conta</strong>, dentro do jogo, você vê os seus dados, troca o nome e apaga a conta na hora. Veja <a href="/apagar-conta">como apagar a conta</a>. Também dá para pedir pelo contato acima. Seu nome, seu código e o e-mail informado ficam guardados até você apagar.</p>
 <p>Apagar a conta apaga na hora as suas frases do dia, mas não as denúncias dos últimos 90 dias nem os bloqueios. O código da conta Google, sem o nome, fica guardado por até dois dias, para denúncias que ainda cheguem. Se a conta foi denunciada ou bloqueada, ele fica enquanto a denúncia ou o bloqueio existir. A lei que garante isso é a LGPD (Lei 13.709/2018).</p>
 <h2>Crianças e adolescentes</h2>
 <p>O AcroTime não é feito para menores de 13 anos. De 13 a 17, jogue com a autorização de um responsável. Se você é responsável por alguém que usou o jogo sem permissão, fale com a gente para apagarmos os dados.</p>`,

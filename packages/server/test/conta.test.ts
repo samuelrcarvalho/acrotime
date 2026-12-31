@@ -5,7 +5,7 @@ import worker from '../src/index'
 import { createSession } from '../src/auth'
 import { call, connect, cookieOf, login, TestSocket } from './helpers'
 
-const entrar = (body: object) => call('POST', '/auth/anonimo', { body })
+const entrar = (body: object) => call('POST', '/auth/anonimo', { body: { ...body, termos: true } })
 /** O login de desenvolvimento passa pelo mesmo caminho da conta Google. */
 const google = (nome: string, cookie = '') => call('POST', '/auth/dev', { body: { nome }, headers: { cookie } })
 const conta = async (cookie: string) => (await call('GET', '/api/conta', { headers: { cookie } })).json<any>()
@@ -273,5 +273,27 @@ describe('com o jogo aberto em outra aba', () => {
     await env.DB.prepare('UPDATE usuarios SET apagada_em = 1 WHERE id = ?').bind(id).run()
     await faxina()
     expect(await linhas('usuarios', 'id', id)).toEqual([])
+  })
+})
+
+describe('aceite dos termos', () => {
+  test('sem aceite não entra em sala nem escreve a frase do dia; aceitar libera', async () => {
+    const res = await call('POST', '/auth/anonimo', { body: { apelido: 'Calada' } })
+    const cookie = cookieOf(res)
+    expect(await res.json()).toMatchObject({ aceitar: true })
+    const frase = () => call('POST', '/api/dia/frase', { body: { dia: '2000-01-01', texto: 'x' }, headers: { cookie } })
+    await expect(connect(cookie)).rejects.toThrow('403')
+    expect([(await frase()).status, await (await frase()).json()]).toEqual([403, { motivo: 'termos' }])
+    expect((await call('POST', '/api/termos')).status).toBe(401)
+    expect((await call('POST', '/api/termos', { headers: { cookie } })).status).toBe(204)
+    expect(await (await eu(cookie)).json()).not.toHaveProperty('aceitar')
+    expect((await frase()).status).toBe(409)
+    ;(await connect(cookie)).close()
+  })
+
+  test('conta apagada e refeita aceita de novo', async () => {
+    const cookie = cookieOf(await google('g-recomeca', cookieOf(await entrar({ apelido: 'Recomeça' }))))
+    await apagar(cookie)
+    expect(await (await google('g-recomeca')).json()).toMatchObject({ aceitar: true })
   })
 })

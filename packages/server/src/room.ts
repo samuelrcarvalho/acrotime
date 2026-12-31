@@ -146,11 +146,16 @@ export class Room extends DurableObject<Env> {
     const { chat, state, name } = this.saved
     const apelido =
       chat.findLast((m) => m.autorId === msg.jogadorId)?.apelido ??
-      state?.players.find((p) => p.id === msg.jogadorId && !p.isBot)?.nick
+      state?.players.find((p) => p.id === msg.jogadorId && !p.isBot)?.nick ??
+      (state?.best?.authorId === msg.jogadorId ? state.best.nick : undefined)
     if (!apelido || msg.jogadorId === playerId) return this.send(ws, { tipo: 'erro', codigo: 'denuncia_invalida' })
+    // As frases da pessoa vão junto: a denúncia pode ser por causa de uma delas.
+    const textos = [...(state?.previousPhrases ?? []), ...(state?.phrases ?? [])].filter((p) => p.authorId === msg.jogadorId).map((p) => p.text)
+    if (state?.best?.authorId === msg.jogadorId) textos.push(state.best.text)
+    const frases = [...new Set(textos)].map((texto, i) => ({ id: `frase-${i}`, autorId: msg.jogadorId, apelido, texto: `Frase na partida: ${texto}` }))
     try {
       await guardarDenuncia(this.env.DB, {
-        sala: parseRoomName(name).universeId ?? GERAL, denuncianteId: playerId, denunciadoId: msg.jogadorId, apelido, motivo: msg.motivo, conversa: chat,
+        sala: parseRoomName(name).universeId ?? GERAL, denuncianteId: playerId, denunciadoId: msg.jogadorId, apelido, motivo: msg.motivo, conversa: [...chat, ...frases],
       }, Date.now())
     } catch (error) {
       console.error('falha ao guardar a denúncia', error)
