@@ -1,6 +1,6 @@
 // Telas do AcroTime. Texto de jogador entra sempre como nó de texto (ver dom.js).
 
-import { confete, h, rabisco, rosto, sino } from './dom.js'
+import { confete, h, rabisco, rosto, simbolo, sino } from './dom.js'
 import { criarConversa } from './conversa.js'
 import { lerFrase } from './sigla.js'
 import { mudarSom, somLigado, tocar } from './som.js'
@@ -109,7 +109,7 @@ function salas() {
     lista.replaceChildren(...todas.map((s) =>
       h('label', { className: 'sala' },
         h('input', { type: 'radio', name: 'sala', value: s.id, checked: s.id === sala, onchange: () => escolher(s.id) }),
-        h('span', {}, h('b', {}, s.nome), h('small', {}, s.jogando > 0 ? `${s.jogando} jogando` : 'vazia')))))
+        h('span', {}, simbolo(s.simbolo), h('b', {}, s.nome), h('small', {}, s.jogando > 0 ? `${s.jogando} jogando` : 'vazia')))))
     quadro.hidden = false
   }).catch(() => {})
   return quadro
@@ -330,7 +330,7 @@ function receive(msg) {
     case 'fase': {
       const nova = game.rodada !== msg.rodada
       const same = !nova && game.fase === msg.fase
-      Object.assign(game, { fase: msg.fase, rodada: msg.rodada, terminaEm: msg.terminaEm, sigla: msg.sigla, tema: msg.tema, universo: msg.universo })
+      Object.assign(game, { fase: msg.fase, rodada: msg.rodada, terminaEm: msg.terminaEm, sigla: msg.sigla, tema: msg.tema })
       if (same) return
       avisar('')
       if (nova) {
@@ -412,7 +412,9 @@ function anunciar() {
 function drawAll() {
   const chave = `${game.rodada} ${game.fase}`
   app.dataset.fase = game.fase
-  app.classList.toggle('enviou', game.fase === 'escrita' && game.suaFrase !== null)
+  const escrevendo = game.fase === 'escrita' && game.podeEscrever
+  app.classList.toggle('escrevendo', escrevendo && game.suaFrase === null)
+  app.classList.toggle('enviou', escrevendo && game.suaFrase !== null)
   if (cena.chave !== chave) {
     cena = { chave, total: Math.max(1, game.terminaEm - agora()) }
     scrollTo(0, 0)
@@ -424,23 +426,23 @@ function drawAll() {
   drawPlayers()
 }
 
-/** Tema com o universo na frente, quando há um. */
-const tema = () => [game.universo && h('span', { className: 'universo' }, game.universo), game.universo && ' ', game.tema].filter(Boolean)
-
+/** Só o essencial: o tema da frase é o título. Enquanto a pessoa escreve, nada além dele e do tempo. */
 function drawTop() {
+  const escrevendo = app.classList.contains('escrevendo')
   const [dica, titulo] = {
-    sorteio: [['Tema'], tema()],
-    escrita: [[game.suaFrase ? 'Agora é esperar os outros. Tema' : 'Valendo! Escreva sobre o tema'], tema()],
-    votacao: [['Tema: ', ...tema()], ['Qual é a melhor?']],
-    resultado: [['Tema: ', ...tema()], ['Quem escreveu o quê']],
-    podio: [['Fim da partida'], [campeao()]],
+    sorteio: ['', game.tema],
+    escrita: [game.suaFrase ? 'Agora é esperar os outros' : '', game.tema],
+    votacao: ['', game.tema],
+    resultado: [game.tema, 'Quem escreveu o quê'],
+    podio: ['Fim da partida', campeao()],
   }[game.fase]
   topo.replaceChildren(
-    h('div', { className: 'linha' }, h('span', {}, `Rodada ${game.rodada} de ${game.totalRodadas} · ${FASES[game.fase]}`), h('span', { className: 'tempo' }, relogio, som)),
+    h('div', { className: 'linha' },
+      h('span', {}, `Rodada ${game.rodada} de ${game.totalRodadas}${escrevendo ? '' : ` · ${FASES[game.fase]}`}`),
+      h('span', { className: 'tempo' }, relogio, som)),
     barra,
-    h('div', { className: 'linha' }, h('p', { className: 'dica' }, ...dica), progresso),
-    h('h1', {}, ...titulo),
-    rabisco(),
+    ...(escrevendo ? [] : [h('div', { className: 'linha' }, h('p', { className: 'dica' }, dica), progresso)]),
+    h('h1', {}, titulo),
   )
   tickClock()
 }
@@ -460,9 +462,20 @@ function campeao() {
 function drawAction() {
   const draw = { sorteio: drawn, escrita: writing, votacao: voting, resultado: results, podio: podium }[game.fase]
   acao.replaceChildren(...draw())
+  crescer()
   // Quem está no meio de uma mensagem não pode ter o texto jogado na frase.
   if (!conversa.escrevendo()) acao.querySelector('textarea')?.focus({ preventScroll: true })
 }
+
+/** O campo tem a altura da frase, para ela aparecer inteira. */
+function crescer() {
+  const campo = document.getElementById('frase')
+  if (!campo) return
+  campo.style.height = 'auto'
+  campo.style.height = `${campo.scrollHeight + campo.offsetHeight - campo.clientHeight}px`
+}
+addEventListener('resize', crescer)
+document.fonts?.ready.then(crescer)
 
 /** Só em sala que já estava aberta na versão anterior; dura no máximo 3 segundos. */
 const drawn = () => [bilhetes(game.sigla)]
@@ -476,20 +489,20 @@ function writing() {
       h('p', { className: 'recado' }, 'A votação começa quando todos enviarem ou o tempo acabar.'),
     ]
   }
-  const pecas = h('ol', { className: 'bilhetes escrita cai', 'aria-label': `Sigla ${[...game.sigla].join(' ')}` })
+  const pecas = h('ol', { className: 'bilhetes escrita', 'aria-label': `Sigla ${[...game.sigla].join(' ')}` })
   const falta = h('p', { id: 'falta', className: 'falta' })
   // Sem o mousedown, tocar no botão não tira o foco da frase: o teclado do celular fica aberto e o botão não
   // foge do dedo antes de o toque terminar.
   const enviar = h('button', { className: 'principal', onmousedown: (e) => e.preventDefault() }, mandando ? 'Enviando...' : 'Enviar frase')
   const campo = h('textarea', {
-    id: 'frase', rows: 2, autocomplete: 'off', enterKeyHint: 'send', 'aria-describedby': 'falta',
+    id: 'frase', rows: 1, 'aria-label': 'Sua frase', autocomplete: 'off', enterKeyHint: 'send', 'aria-describedby': 'falta',
     placeholder: 'Escreva aqui...',
     value: draft,
     oninput: () => {
-      pecas.classList.remove('cai')
       draft = campo.value
       avisar('')
       ler()
+      crescer()
     },
     onkeydown: (e) => {
       if (e.key !== 'Enter' || e.isComposing) return
@@ -506,12 +519,12 @@ function writing() {
       enviar.disabled = true
       enviar.textContent = 'Enviando...'
     },
-  }, h('label', { htmlFor: 'frase' }, 'Sua frase'), campo, falta, enviar)
+  }, campo, falta, enviar)
   const ler = () => {
     const { pecas: lidas, pronta, falta: texto } = lerFrase(campo.value, game.sigla)
     pecas.replaceChildren(...lidas.map((p, i) =>
-      h('li', {}, h('span', { className: `bilhete ${p.estado}`, style: `--i:${i}` }, p.letra), h('small', {}, p.palavra || '...'))))
-    falta.textContent = texto
+      h('li', {}, h('span', { className: `bilhete ${p.estado}`, style: `--i:${i}` }, p.letra), h('small', {}, p.palavra || '\u00a0'))))
+    falta.textContent = campo.value.trim() === '' ? '' : texto
     enviar.disabled = !pronta || mandando
   }
   ler()
@@ -601,11 +614,14 @@ addEventListener('keydown', (e) => {
 })
 
 /** Celular com o teclado aberto: sobra pouca altura, então a tela mostra só o essencial. */
-const teclado = () =>
-  visualViewport && app.classList.toggle('teclado',
+function teclado() {
+  if (!visualViewport) return
+  app.classList.toggle('teclado',
     document.activeElement?.id === 'frase' && visualViewport.width < 600 && visualViewport.height < 540)
+  crescer()
+}
 visualViewport?.addEventListener('resize', teclado)
-addEventListener('focusin', () => visualViewport && teclado())
+addEventListener('focusin', teclado)
 // Espera o toque terminar: se a tela mudasse já, o botão sairia de baixo do dedo.
 addEventListener('focusout', () => setTimeout(teclado, 300))
 

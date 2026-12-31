@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { checkPhrase, getPack } from '@acrotime/game-core'
 import { describe, expect, test } from 'vitest'
 import { esc, html } from '../src/site/html'
-import { ABERTURA, SALAS } from '../src/site/salas'
+import { ABERTURA, SALAS, simboloDe } from '../src/site/salas'
 import { call, ORIGIN } from './helpers'
 
 const ptBR = getPack('pt-BR')!
@@ -60,6 +60,15 @@ describe('salas', () => {
 
   test('o exemplo da página inicial vale no jogo', () => {
     expect(checkPhrase(ABERTURA.dica, ABERTURA.desafio, ptBR)).toMatchObject({ ok: true })
+  })
+
+  test('cada sala tem o próprio símbolo, e sala criada na administração usa o padrão', async () => {
+    const desenhos = await (await env.ASSETS.fetch(`${ORIGIN}/simbolos.svg`)).text()
+    for (const id of [...Object.keys(SALAS), 'padrao']) expect(desenhos, id).toContain(`<symbol id="${id}"`)
+    const inicio = (await ler('/')).texto
+    for (const id of Object.keys(SALAS)) expect(inicio, id).toContain(`/simbolos.svg#${id}"`)
+    expect(simboloDe('cozinha-da-vo')).toBe('padrao')
+    expect(simboloDe('constructor')).toBe('padrao')
   })
 
   test('o botão leva ao jogo já na sala certa', async () => {

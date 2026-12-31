@@ -4,6 +4,7 @@ import { adminApi } from './admin'
 import { GERAL, lerCatalogo } from './catalogo'
 import { apagarDenunciasAntigas, estaBloqueado } from './moderacao'
 import { sitePage } from './site'
+import { simboloDe } from './site/salas'
 import {
   apagarContasVazias, apagarUsuario, cancelarSessoes, createGuest, entrarComGoogle, getUser, lerConta, lerEmail, setNick, type User,
 } from './users'
@@ -130,7 +131,7 @@ const lobbyOf = (env: Env) => env.LOBBY.get(env.LOBBY.idFromName(LANG))
 async function listRooms(env: Env): Promise<Response> {
   const [counts, salas] = await Promise.all([lobbyOf(env).counts(), lerCatalogo(env.DB)])
   return Response.json(
-    salas.filter((s) => s.ativa).map((s) => ({ id: s.id, nome: s.nome, jogando: counts[s.id === GERAL ? '' : s.id] ?? 0 })))
+    salas.filter((s) => s.ativa).map((s) => ({ id: s.id, nome: s.nome, simbolo: simboloDe(s.id), jogando: counts[s.id === GERAL ? '' : s.id] ?? 0 })))
 }
 
 /** Leva a pessoa a uma sala. Se a sala indicada encheu, a Recepção já foi corrigida e indica outra. */

@@ -119,4 +119,67 @@ export const SALAS: Record<string, TextoDaSala> = {
       { sigla: 'ASPN', tema: 'Slogan de clínica duvidosa', frase: 'Arrancamos sem perguntar nada' },
     ],
   },
+  cinema: {
+    titulo: 'Jogo de siglas sobre cinema',
+    resumo: 'Pipoca, dublê e final estranho',
+    texto: 'Final que ninguém pediu, dublê sem seguro e a pipoca mais cara da cidade. Para quem fica até o fim dos créditos.',
+    desafio: 'DPMF',
+    dica: 'Dormi profundamente no meio do filme',
+    exemplos: [
+      { sigla: 'OHCM', tema: 'Final alternativo que ninguém pediu', frase: 'O herói casou com o monstro' },
+      { sigla: 'ACEB', tema: 'Desculpa para dormir no meio do filme', frase: 'A cadeira era boa' },
+      { sigla: 'MSQC', tema: 'O que o monstro queria de verdade', frase: 'Monstro só queria carinho' },
+    ],
+  },
+  musica: {
+    titulo: 'Jogo de siglas sobre música',
+    resumo: 'Refrão, karaokê e banda desfeita',
+    texto: 'Refrão que gruda, karaokê sem afinação e banda que acabou por causa da louça. Cante baixo enquanto pensa.',
+    desafio: 'VDSA',
+    dica: 'Violão desafinado, sucesso absoluto',
+    exemplos: [
+      { sigla: 'BDCM', tema: 'Motivo do fim da banda', frase: 'Baterista dormiu com o microfone' },
+      { sigla: 'MGTM', tema: 'Desculpa para desafinar no karaokê', frase: 'Minha garganta tem medo' },
+      { sigla: 'EADS', tema: 'Playlist para lavar banheiro', frase: 'Espuma, água e dois sambas' },
+    ],
+  },
+  animais: {
+    titulo: 'Jogo de siglas sobre animais',
+    resumo: 'Gato mandão, pombo e papagaio',
+    texto: 'O que o gato reclama, o papagaio espalha e a galinha escreve para o fazendeiro. Bicho aqui tem opinião sobre tudo.',
+    desafio: 'GMCS',
+    dica: 'Gato manda, cachorro senta',
+    exemplos: [
+      { sigla: 'ESAF', tema: 'Desculpa do cachorro para o sofá rasgado', frase: 'Era só a fome' },
+      { sigla: 'CNPO', tema: 'Bilhete da galinha para o fazendeiro', frase: 'Chega, não ponho ovo' },
+      { sigla: 'OSEM', tema: 'Regra da casa segundo o gato', frase: 'O sofá é meu' },
+    ],
+  },
+  gastronomia: {
+    titulo: 'Jogo de siglas sobre gastronomia',
+    resumo: 'Bolo solado, tempero e marmita',
+    texto: 'Bolo que solou, segredo da sogra e nome chique para arroz com ovo. Melhor jogar depois do almoço.',
+    desafio: 'SFPC',
+    dica: 'Sal faltou, pimenta compensou',
+    exemplos: [
+      { sigla: 'LCMF', tema: 'Ingrediente secreto da sogra', frase: 'Louro, canela e muita fofoca' },
+      { sigla: 'ACDF', tema: 'Motivo do bolo ter solado', frase: 'A curiosidade do forno' },
+      { sigla: 'MQVN', tema: 'O que tem no pastel de vento', frase: 'Muito queijo, vento nenhum' },
+    ],
+  },
+  viagens: {
+    titulo: 'Jogo de siglas sobre viagens',
+    resumo: 'Mala, atalho e pousada duvidosa',
+    texto: 'Mala perdida, atalho do cunhado e pousada que só era bonita na foto. Dá para jogar no aeroporto, se o voo atrasar.',
+    desafio: 'MPVF',
+    dica: 'Mala perdida, viagem feliz',
+    exemplos: [
+      { sigla: 'CFSA', tema: 'Avaliação sincera de uma pousada', frase: 'Chuveiro frio, sapo amigável' },
+      { sigla: 'OTFE', tema: 'Desculpa por perder o voo', frase: 'O táxi ficou enguiçado' },
+      { sigla: 'VAPN', tema: 'O que o GPS falou por último', frase: 'Você acabou perdido novamente' },
+    ],
+  },
 }
+
+/** Desenho da sala em /simbolos.svg. Sala criada na administração usa um comum a todas. */
+export const simboloDe = (id: string) => (Object.hasOwn(SALAS, id) ? id : 'padrao')

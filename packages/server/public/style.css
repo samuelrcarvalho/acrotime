@@ -54,8 +54,8 @@ form { display: grid; gap: 10px; }
 .bilhete.errada { background: #ffb3aa; }
 .cai .bilhete { animation: cai 0.5s calc(var(--i) * 0.13s) cubic-bezier(0.2, 1.4, 0.5, 1) backwards; }
 /* começo da rodada: o alto da tela pisca em amarelo */
-.comecou { animation: chama 0.5s 3 alternate ease-in-out; }
-@keyframes chama { from { background: var(--papel); } to { background: var(--amarelo); } }
+.comecou { animation: chama 1s ease-out; }
+@keyframes chama { from { background: var(--amarelo); } }
 @keyframes cai { from { transform: translateY(-60vh) rotate(-40deg); } }
 
 /* jogo */
@@ -196,17 +196,15 @@ legend { padding: 0 0 6px; }
 .sala { position: relative; display: block; cursor: pointer; }
 .sala input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .sala span {
-  display: grid; align-content: center; min-height: 52px; height: 100%; padding: 4px 12px; background: #fff;
+  display: grid; grid-template-columns: auto 1fr; align-content: center; align-items: center; column-gap: 8px; min-height: 52px; height: 100%; padding: 4px 10px; background: #fff;
   box-shadow: 1px 3px 6px #12307a33; line-height: 1.15;
 }
-.sala b { font-weight: 400; }
-.sala small { color: var(--clara); font-size: 0.8rem; }
+.sala .simbolo { grid-row: 1 / 3; width: 36px; height: 36px; }
+.sala b { font-weight: 400; align-self: end; }
+.sala small { align-self: start; color: var(--clara); font-size: 0.8rem; }
 .sala input:checked + span { background: var(--bilhete); box-shadow: 0 0 0 2px var(--tinta); }
 .sala input:checked + span small { color: inherit; }
 .sala input:focus-visible + span { outline: 3px solid var(--tinta); outline-offset: 3px; }
-
-/* nome do universo, como marca-texto na frente do tema */
-.universo { padding: 0 6px; background: var(--bilhete); border-radius: 3px 6px 4px 7px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 .google[hidden] { display: none; }
 .google { display: grid; gap: 8px; justify-items: center; text-align: center; }
@@ -241,17 +239,23 @@ main:not([data-fase='resultado'], [data-fase='podio'], .enviou) .trocar { displa
   .papel { min-height: 62px; padding-block: 8px; font-size: 1.05rem; }
 }
 
+#frase { min-height: 3.9em; overflow: hidden; }
+
+/* no celular, quem está escrevendo só vê o que precisa para escrever */
+@media not all and (min-width: 900px) and (min-height: 500px) {
+  .escrevendo #placar { display: none; }
+}
+
 /* celular com o teclado aberto */
 .teclado { gap: 6px; }
-.teclado :is(.dica, .progresso, .rabisco, label, #placar), .teclado#app #placar { display: none; }
 .teclado #topo { padding-top: 6px; gap: 3px; }
 .teclado #topo h1 { font-size: 1.05rem; line-height: 1.15; }
 .teclado .bilhetes { --lado: 50px; }
 .teclado .bilhetes li { gap: 2px; }
 .teclado form { gap: 5px; }
 .teclado .falta { min-height: 1.3em; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.teclado textarea { height: 50px; }
-.teclado .principal { min-height: 44px; }
+.teclado #frase { min-height: 0; padding-block: 6px; font-size: 1rem; line-height: 1.2; }
+.teclado .principal { min-height: 44px; position: sticky; bottom: 6px; }
 
 /* tablet em pé: a tela do celular, maior */
 @media (min-width: 600px) and (orientation: portrait) {
@@ -267,7 +271,7 @@ main:not([data-fase='resultado'], [data-fase='podio'], .enviou) .trocar { displa
   main { max-width: none; gap: 8px; --lado: 76px; padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
   #topo { padding-top: 6px; gap: 3px; }
   #topo h1 { font-size: 1.35rem; }
-  #topo :is(.dica, .rabisco), .sigla, label { display: none; }
+  #topo .dica, .sigla { display: none; }
   .progresso { position: absolute; right: 90px; top: 10px; }
   [data-fase='escrita'] #acao { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; align-items: start; }
   form { gap: 6px; }

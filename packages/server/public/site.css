@@ -44,7 +44,9 @@ header a, footer a { padding-block: 8px; }
 .passos li::before { content: counter(passo); grid-row: 1 / 3; font: 2.2rem/1 var(--titulo); color: var(--azul); }
 .passos small, .salas small { color: var(--clara); }
 .salas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.salas a { display: block; height: 100%; padding: 12px 14px; background: #fff; box-shadow: 1px 3px 6px #12307a33; text-decoration: none; }
+.simbolo { display: block; width: 44px; height: 44px; flex: none; }
+.abre .simbolo { width: 88px; height: 88px; margin-bottom: 8px; }
+.salas a { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 12px 14px; background: #fff; box-shadow: 1px 3px 6px #12307a33; text-decoration: none; }
 .salas a:hover { background: var(--bilhete); }
 .salas a:hover small { color: inherit; }
 .salas small { display: block; }
@@ -76,6 +78,7 @@ footer { align-self: end; padding-top: 14px; border-top: 2px solid var(--tinta);
   .letras { gap: 18px; }
   .letra { font-size: 3.4rem; }
   .passos, .frases { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
-  .salas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .salas { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .salas .simbolo { width: 60px; height: 60px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

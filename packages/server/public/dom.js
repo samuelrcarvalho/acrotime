@@ -43,9 +43,14 @@ export function rosto({ lugar, robo }) {
   return s('svg', { viewBox: '0 0 40 40', class: 'rosto', 'aria-hidden': 'true' }, ...partes)
 }
 
+/** Risco de caneta embaixo do logo. */
 export const rabisco = () =>
   s('svg', { viewBox: '0 0 390 14', class: 'rabisco', 'aria-hidden': 'true', preserveAspectRatio: 'none' },
     s('path', { d: 'M4 8C80 2 130 12 200 7S320 3 386 8', fill: 'none', stroke: '#ffd400', 'stroke-width': 4, 'stroke-linecap': 'round' }))
+
+/** Desenho da sala, o mesmo da página inicial. */
+export const simbolo = (id) =>
+  s('svg', { class: 'simbolo', 'aria-hidden': 'true' }, s('use', { href: `/simbolos.svg#${id}` }))
 
 /** Sino do aviso sonoro, riscado quando está desligado. */
 export const sino = (ligado) =>

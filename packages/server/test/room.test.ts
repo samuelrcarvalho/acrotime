@@ -313,9 +313,9 @@ describe('salas temáticas', () => {
     const salas = await (await call('GET', '/api/salas')).json<{ id: string; nome: string; jogando: number }[]>()
     expect(salas.map((s) => s.id)).toEqual(['geral', ...pack.universes.map((u) => u.id)])
     expect(salas.slice(0, 3)).toEqual([
-      { id: 'geral', nome: 'Sala geral', jogando: 1 },
-      { id: universe.id, nome: universe.name, jogando: 2 },
-      { id: pack.universes[1]!.id, nome: pack.universes[1]!.name, jogando: 0 },
+      { id: 'geral', nome: 'Sala geral', simbolo: 'geral', jogando: 1 },
+      { id: universe.id, nome: universe.name, simbolo: universe.id, jogando: 2 },
+      { id: pack.universes[1]!.id, nome: pack.universes[1]!.name, simbolo: pack.universes[1]!.id, jogando: 0 },
     ])
   })
 })

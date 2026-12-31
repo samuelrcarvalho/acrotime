@@ -53,7 +53,7 @@ nome, visual ou conteúdo de jogos existentes.
 
 | Fase | Duração | O que acontece |
 |---|---|---|
-| Escrita | 45 / 45 / 60 / 60 / 90 / 90 s (por rodada) | A rodada já abre aqui, com som e destaque. Cada um envia uma frase, que é definitiva; ninguém vê a dos outros. Depois de enviar, o relógio some e a pessoa espera. |
+| Escrita | 45 / 45 / 60 / 60 / 90 / 90 s (por rodada) | A rodada já abre aqui, com som e destaque. Cada um envia uma frase, que é definitiva; ninguém vê a dos outros. Enquanto escreve, a pessoa só vê rodada, tempo, tema, letras, frase e botão (no celular, sem placar). Depois de enviar, o relógio some e a pessoa espera. |
 | Votação | 25 / 25 / 30 / 30 / 45 / 45 s (por rodada) | Frases em ordem embaralhada, sem autor. Um voto por jogador, nunca na própria; pode trocar até o fim, vale o último. |
 | Resultado | 7 s | Revela autores, votos e pontos da rodada, e o placar da partida. |
 
@@ -72,9 +72,12 @@ nome, visual ou conteúdo de jogos existentes.
   para chegar atrasado"), sem repetir dentro da partida. O tema orienta quem escreve e
   quem vota; o jogo não confere se a frase segue o tema.
 - Universos [decidido]: assuntos com temas próprios (Escola de magia, Super-heróis,
-  Futebol, Mundo Cristão, Tecnologia, Corrupção e Odontologia), sem marcas nem personagens
+  Futebol, Mundo Cristão, Tecnologia, Corrupção, Odontologia,
+  Cinema, Música, Animais, Gastronomia e Viagens), sem marcas nem personagens
   de terceiros, porque o site vai ter propaganda. Na sala geral, metade dos
-  sorteios sai deles. O nome do universo aparece junto do tema.
+  sorteios sai deles. Na partida só o
+  tema aparece, sem o nome do universo. Cada sala tem um símbolo (`simbolos.svg`); as criadas na
+  administração usam um comum.
 - Salas temáticas [decidido]: cada universo também é uma sala, só com os temas dele. A
   pessoa escolhe na entrada (a geral vem marcada) e pode trocar durante o jogo; o lugar na
   sala antiga fica guardado por 1 minuto. As salas não se misturam.

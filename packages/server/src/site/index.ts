@@ -1,7 +1,7 @@
 import { MAX_HUMANS } from '@acrotime/game-core'
 import { nomeOriginal, temasLigados, type Sala } from '../catalogo'
 import { html, type Html } from './html'
-import { ABERTURA, SALAS, type TextoDaSala } from './salas'
+import { ABERTURA, SALAS, simboloDe, type TextoDaSala } from './salas'
 import { LEITURAS } from './textos'
 
 /** Título e exemplos escritos para a sala. Sala criada na administração, ou que mudou de nome, não os tem. */
@@ -28,8 +28,10 @@ const amostra = ({ desafio, dica }: Pick<TextoDaSala, 'desafio' | 'dica'>) => ht
 <p role="status">As letras acendem enquanto você escreve.</p>
 </div>`
 
+const simbolo = (id: string) => html`<svg class="simbolo" aria-hidden="true"><use href="/simbolos.svg#${simboloDe(id)}"/></svg>`
+
 const cartoes = (lista: Sala[]) => html`
-<ul class="salas">${lista.map((s) => html`<li><a href="/salas/${s.id}">${s.nome}<small>${s.resumo}</small></a></li>`)}</ul>`
+<ul class="salas">${lista.map((s) => html`<li><a href="/salas/${s.id}">${simbolo(s.id)}<span>${s.nome}<small>${s.resumo}</small></span></a></li>`)}</ul>`
 
 const exemplos = ({ exemplos }: TextoDaSala) => html`
 <section><h2>Exemplos de frase</h2>
@@ -66,6 +68,7 @@ function paginaDaSala(sala: Sala, salas: Sala[]): Pagina {
     amostra: true,
     corpo: html`
 <section class="abre"><div>
+${simbolo(id)}
 <h1>${titulo}</h1>${rabisco}
 <p>${texto}</p>
 <a class="principal" href="/jogar?sala=${id}">Entrar na sala</a>
