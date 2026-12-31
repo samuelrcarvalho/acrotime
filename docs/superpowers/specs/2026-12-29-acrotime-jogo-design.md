@@ -155,6 +155,9 @@ nome, visual ou conteúdo de jogos existentes.
 - Contagem [decidido]: cada partida terminada soma em `contagem`, por dia: total, com 2 ou mais pessoas e, dessas,
   entre amigos. Só números; aparece em `/admin`.
 
+- Frase da partida [decidido]: no pódio aparece a frase de gente mais votada (empate: mais pontos; depois, a primeira),
+  com "Compartilhar". A imagem é feita no aparelho; o nome do autor só sai na que ele mesmo compartilha.
+
 ### 4.2 Robôs [decidido: só fazem número; o resto é proposta]
 
 - A sala mantém no mínimo 4 jogadores: os robôs completam o que falta e saem conforme

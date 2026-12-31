@@ -129,6 +129,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <ul>
 <li>Você responde pelas suas frases, mensagens e pelo nome que escolher, e precisa seguir as <a href="/regras-do-chat">regras do chat</a>.</li>
 <li>O que você escreve continua sendo seu. Você permite que a gente mostre isso aos jogadores da sala, porque o jogo depende disso.</li>
+<li>No fim da partida, qualquer jogador da sala pode compartilhar uma imagem com a frase mais votada. O nome do autor só aparece na imagem que ele mesmo compartilha.</li>
 <li>Podemos remover conteúdo e impedir o acesso de quem desrespeitar as regras.</li>
 </ul>
 <h2>O que não vale</h2>

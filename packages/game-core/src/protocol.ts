@@ -32,6 +32,15 @@ export interface FraseResultado {
   pontos: number
 }
 
+/** A mais votada da partida entre as escritas por pessoas. */
+export interface FraseDaPartida {
+  autorId: string
+  apelido: string
+  texto: string
+  sigla: string
+  tema: string
+}
+
 export interface FraseAnonima {
   id: string
   texto: string
@@ -65,6 +74,7 @@ export interface PublicState {
   resultado: FraseResultado[]
   /** Só em 'podio'. */
   campeoes: string[]
+  melhorFrase: FraseDaPartida | null
 }
 
 export type ErrorCode = 'mensagem_invalida' | 'fora_de_fase' | 'ja_enviou' | 'nao_pode_escrever' | 'voto_invalido' | 'muitas_mensagens' | 'denuncia_invalida' | 'denuncia_falhou'
@@ -79,7 +89,7 @@ export type ServerMsg =
   | { tipo: 'progresso'; feitos: number; total: number }
   | { tipo: 'votacao'; frases: FraseAnonima[]; suaFraseId: string | null }
   | { tipo: 'resultado'; frases: FraseResultado[]; jogadores: JogadorPublico[] }
-  | { tipo: 'podio'; campeoes: string[]; jogadores: JogadorPublico[] }
+  | { tipo: 'podio'; campeoes: string[]; melhorFrase: FraseDaPartida | null; jogadores: JogadorPublico[] }
   | { tipo: 'jogadores'; jogadores: JogadorPublico[] }
   | { tipo: 'retomada'; agora: number; terminaEm: number }
   /** Uma mensagem nova ou, logo depois de 'estado', as últimas de antes da entrada (anteriores). */

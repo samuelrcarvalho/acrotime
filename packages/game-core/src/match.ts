@@ -5,9 +5,9 @@ import {
 import { drawAcronym, drawTheme, shuffle } from './draw'
 import { checkPhrase } from './phrase'
 import type { ErrorCode, ServerMsg } from './protocol'
-import { champions, scoreRound } from './score'
+import { champions, scoreRound, type PhraseResult } from './score'
 import type { Ctx, Effect, GameEvent, MatchState, PhaseName, Player } from './types'
-import { anonymous, ownPhraseId, publicState, toJogador, toResultado } from './view'
+import { anonymous, ownPhraseId, publicState, toJogador, toMelhorFrase, toResultado } from './view'
 
 export interface StepResult {
   state: MatchState | null
@@ -44,7 +44,7 @@ export function step(prev: MatchState | null, event: GameEvent, ctx: Ctx): StepR
 function emptyState(): MatchState {
   return {
     round: 0, phase: 'escrita', phaseEndsAt: 0, fullEndsAt: 0, acronym: '', theme: '', universe: null, usedThemes: [], usedAcronyms: [], players: [],
-    submissions: {}, phrases: [], votes: {}, botPlan: {}, results: [], champions: [], paused: null,
+    submissions: {}, phrases: [], votes: {}, botPlan: {}, results: [], champions: [], best: null, paused: null,
   }
 }
 
@@ -363,6 +363,7 @@ class Match {
       author.score += r.points
       if (!r.annulled) author.votesReceived += r.votes
       if (r.mostVoted) author.roundsWon++
+      this.considerBest(author, r)
     }
     this.enter('resultado', RESULT_MS)
     this.send('all', {
@@ -370,10 +371,20 @@ class Match {
     })
   }
 
+  /** Empate em votos: mais pontos; persistindo, a que veio antes. */
+  private considerBest(author: Player, r: PhraseResult) {
+    if (author.isBot || r.annulled || r.votes === 0) return
+    const best = this.s.best
+    if (best && (best.votes > r.votes || (best.votes === r.votes && best.points >= r.points))) return
+    this.s.best = {
+      authorId: author.id, nick: author.nick, text: r.text, acronym: this.s.acronym, theme: this.s.theme, votes: r.votes, points: r.points,
+    }
+  }
+
   private showPodium() {
     this.s.champions = champions(this.s.players)
     this.enter('podio', PODIUM_MS)
-    this.send('all', { tipo: 'podio', campeoes: this.s.champions, jogadores: this.s.players.map(toJogador) })
+    this.send('all', { tipo: 'podio', campeoes: this.s.champions, melhorFrase: toMelhorFrase(this.s), jogadores: this.s.players.map(toJogador) })
   }
 
   /** Nova partida com as mesmas pessoas e tudo zerado. */

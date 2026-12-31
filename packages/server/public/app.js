@@ -1,6 +1,7 @@
 // Telas do AcroTime. Texto de jogador entra sempre como nó de texto (ver dom.js).
 
 import { confete, h, rabisco, rosto, simbolo, sino } from './dom.js'
+import { cartaz, mandarCartaz } from './cartaz.js'
 import { caminhoDoGrupo, convidar, grupoValido, novoGrupo } from './convite.js'
 import { criarConversa } from './conversa.js'
 import { lerFrase } from './sigla.js'
@@ -392,7 +393,7 @@ function receive(msg) {
       if (nova) {
         draft = ''
         mandando = false
-        Object.assign(game, { podeEscrever: true, suaFrase: null, seuVoto: null, suaFraseId: null, frases: [], resultado: [], campeoes: [] })
+        Object.assign(game, { podeEscrever: true, suaFrase: null, seuVoto: null, suaFraseId: null, frases: [], resultado: [], campeoes: [], melhorFrase: null })
       }
       drawAll()
       return anunciar()
@@ -420,7 +421,7 @@ function receive(msg) {
       Object.assign(game, { resultado: msg.frases, jogadores: msg.jogadores })
       return drawAll()
     case 'podio':
-      Object.assign(game, { campeoes: msg.campeoes, jogadores: msg.jogadores })
+      Object.assign(game, { campeoes: msg.campeoes, melhorFrase: msg.melhorFrase, jogadores: msg.jogadores })
       return drawAll()
     case 'jogadores':
       game.jogadores = msg.jogadores
@@ -623,8 +624,28 @@ function podium() {
   return [
     game.campeoes.length > 0 && confete(),
     h('div', { className: 'podio' }, ...game.campeoes.map(faceOf)),
+    game.melhorFrase && destaque(game.melhorFrase),
     h('p', { className: 'recado' }, 'A próxima partida começa sozinha.'),
   ].filter(Boolean)
+}
+
+/** A frase da partida. A imagem fica pronta antes do toque: o iPhone só abre o compartilhamento logo depois dele. */
+function destaque(frase) {
+  const minha = frase.autorId === me
+  const botao = h('button', { type: 'button', className: 'principal', disabled: true }, 'Compartilhar')
+  cartaz({ ...frase, autor: minha ? frase.apelido : null }).then((imagem) => {
+    botao.disabled = false
+    botao.onclick = async () => {
+      if (await mandarCartaz(imagem)) botao.textContent = 'Imagem baixada!'
+    }
+  }).catch(() => botao.remove())
+  return h('section', { className: 'destaque' },
+    h('h2', {}, 'Frase da partida'),
+    h('div', { className: 'papel vencedora' },
+      h('small', {}, `${frase.sigla}: ${frase.tema}`),
+      h('strong', {}, frase.texto),
+      h('small', {}, minha ? 'Sua!' : `De ${frase.apelido}`)),
+    botao)
 }
 
 function drawPlayers() {

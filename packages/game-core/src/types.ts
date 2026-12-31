@@ -20,6 +20,17 @@ export interface Player {
   roundsWon: number
 }
 
+export interface BestPhrase {
+  authorId: string
+  /** Vai junto porque o autor pode sair antes do pódio. */
+  nick: string
+  text: string
+  acronym: string
+  theme: string
+  votes: number
+  points: number
+}
+
 /** Estado completo da partida. Só dados serializáveis em JSON. */
 export interface MatchState {
   round: number
@@ -43,6 +54,8 @@ export interface MatchState {
   botPlan: Record<string, number>
   results: PhraseResult[]
   champions: string[]
+  /** Frase de gente mais votada até agora. Ausente em sala da versão anterior. */
+  best?: BestPhrase | null
   paused: { at: number; remainingMs: number } | null
 }
 

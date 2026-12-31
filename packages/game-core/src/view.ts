@@ -1,5 +1,5 @@
 import { TOTAL_ROUNDS } from './config'
-import type { FraseAnonima, FraseResultado, JogadorPublico, PublicState } from './protocol'
+import type { FraseAnonima, FraseDaPartida, FraseResultado, JogadorPublico, PublicState } from './protocol'
 import type { PhraseResult } from './score'
 import type { MatchState, Player } from './types'
 
@@ -21,6 +21,9 @@ export const toResultado = (r: PhraseResult): FraseResultado => ({
   maisRapida: r.fastest,
   pontos: r.points,
 })
+
+export const toMelhorFrase = ({ best }: MatchState): FraseDaPartida | null =>
+  best ? { autorId: best.authorId, apelido: best.nick, texto: best.text, sigla: best.acronym, tema: best.theme } : null
 
 /** Frases sem nada que indique o autor. */
 export const anonymous = (s: MatchState): FraseAnonima[] => s.phrases.map((p) => ({ id: p.id, texto: p.text }))
@@ -48,5 +51,6 @@ export function publicState(s: MatchState, playerId: string): PublicState {
     suaFraseId: voting ? ownPhraseId(s, playerId) : null,
     resultado: s.phase === 'resultado' ? s.results.map(toResultado) : [],
     campeoes: s.phase === 'podio' ? s.champions : [],
+    melhorFrase: s.phase === 'podio' ? toMelhorFrase(s) : null,
   }
 }

@@ -312,3 +312,43 @@ test('com robôs, siglas e frases não se repetem na partida nem na seguinte', (
   expect(new Set(acronyms).size).toBe(12)
   expect(new Set(phrases).size).toBe(36)
 })
+
+describe('frase da partida', () => {
+  test('é a mais votada entre as de gente, chega no pódio e zera na partida seguinte', () => {
+    const sim = new Sim(4)
+    sim.join('a')
+    sim.join('b')
+    sim.join('c')
+    const recebidas: { texto: string; votos: number; pontos: number; sigla: string; tema: string }[] = []
+    for (let r = 1; r <= 6; r++) {
+      sim.playRound('a', 'b', 'c')
+      expect(publicState(sim.s, 'a').melhorFrase).toBeNull()
+      for (const f of sim.s.results)
+        if (['a', 'b', 'c'].includes(f.authorId) && f.votes > 0 && !f.annulled)
+          recebidas.push({ texto: f.text, votos: f.votes, pontos: f.points, sigla: sim.s.acronym, tema: sim.s.theme })
+    }
+    sim.tick()
+    recebidas.sort((x, y) => y.votos - x.votos || y.pontos - x.pontos)
+    const { melhorFrase } = sim.got('a', 'podio')[0]!
+    const { pontos, votos, ...esperada } = recebidas[0]!
+    expect(melhorFrase).toMatchObject(esperada)
+    expect(melhorFrase!.apelido).toBe(`Nick ${melhorFrase!.autorId}`)
+    expect(publicState(sim.s, 'b').melhorFrase).toEqual(melhorFrase)
+    sim.tick()
+    expect(sim.s.best).toBeNull()
+  })
+
+  test('sem voto em frase de gente, não há frase da partida', () => {
+    const sim = new Sim(2)
+    sim.join('a')
+    for (let r = 1; r <= 6; r++) {
+      sim.until('escrita')
+      sim.submit('a')
+      // Sem votar, a frase é anulada.
+      sim.until('resultado')
+      sim.player('a').idleRounds = 0
+    }
+    sim.tick()
+    expect(sim.got('a', 'podio')[0]!.melhorFrase).toBeNull()
+  })
+})

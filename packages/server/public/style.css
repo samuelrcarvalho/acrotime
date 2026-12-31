@@ -115,6 +115,9 @@ button.papel:disabled { background: #fff; color: #475070; border: 2px dashed #8d
 .podio { display: flex; justify-content: center; gap: 16px; padding-top: 16px; }
 .podio .rosto { width: 150px; height: 150px; max-width: 45%; animation: festa 0.9s infinite alternate ease-in-out; }
 @keyframes festa { from { rotate: -7deg; } to { rotate: 7deg; translate: 0 -10px; } }
+.destaque h2 { text-align: center; }
+.destaque .papel { display: grid; gap: 4px; min-height: 0; }
+#acao:has(.destaque) .podio .rosto { width: 96px; height: 96px; }
 .confete { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .confete i { position: absolute; top: 0; width: 10px; height: 16px; animation: chuva 3.2s linear 3 both; }
 @keyframes chuva { from { transform: translateY(-40px); } to { transform: translateY(105vh) rotate(700deg); } }
@@ -223,6 +226,10 @@ main:not([data-fase='resultado'], [data-fase='podio'], .enviou) .trocar { displa
 
 /* entrada no celular: sem o exemplo, para as salas caberem, e com o botão sempre à mão */
 @media (max-width: 599px) {
+  /* O botão de compartilhar precisa caber acima do rodapé. */
+  #acao:has(.destaque) .podio { padding-top: 0; }
+  #acao:has(.destaque) .podio .rosto { width: 48px; height: 48px; }
+  .destaque { gap: 8px; }
   main:not([data-fase]) { padding-block: 20px; }
   .exemplo { display: none; }
   .unidade { display: none; }
@@ -309,6 +316,9 @@ main:not([data-fase='resultado'], [data-fase='podio'], .enviou) .trocar { displa
   .papeis:has(> :nth-child(5)) { gap: 1.6vh 24px; }
   .papeis:has(> :nth-child(5)) .papel { min-height: 11vh; padding-block: 6px; font-size: 1rem; }
   .podio .rosto { width: 26vh; height: 26vh; }
+  #acao:has(.destaque) .podio .rosto { width: 16vh; height: 16vh; }
+  .destaque { justify-self: center; width: min(100%, 640px); }
+  .destaque .papel { min-height: 0; }
 
   #lado {
     grid-area: lado; position: sticky; top: 0; height: 100dvh; margin-right: -40px; padding: 2.2vh 18px 2vh;
