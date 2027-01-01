@@ -321,6 +321,16 @@ Tudo em TypeScript, num repositório só, com três pacotes:
 - É a base do app Android (`android/`, pacote `br.com.tomzin.acrotime`), que abre este mesmo site em tela cheia. O
   vínculo entre os dois fica em `public/.well-known/assetlinks.json`; a chave de assinatura, fora do repositório.
 
+### 5.2.4 Modo app [decidido]
+
+- Vale só no aplicativo e no site instalado (`public/modo.js`, classe `no-app`). No navegador, o site não muda.
+- Barra embaixo com Jogar, Do dia e Conta, escondida durante a partida. O app abre na escolha de sala, não direto numa
+  partida; quem vem por convite entra direto.
+- As páginas do site abrem dentro do jogo, sem menu nem rodapé (`casca.js`); abertas de fora, `entrada.js` manda para cá.
+- O botão voltar fecha uma coisa por vez: conversa, partida, aba, leitura (`pilha.js`).
+- Sem recarregar ao puxar, sem seleção de texto fora dos campos, e confirmações em janela do próprio jogo.
+- As letras são servidas de `public/fontes`, no site todo, e não mais pelo Google.
+
 ### 5.3 Conversa entre cliente e sala [proposta]
 
 Mensagens JSON pelo WebSocket. Esse conjunto é o contrato que os apps futuros seguem.

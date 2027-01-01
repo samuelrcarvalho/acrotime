@@ -1,10 +1,14 @@
 // Telas do AcroTime. Texto de jogador entra sempre como nó de texto (ver dom.js).
 
-import { confete, h, rabisco, rosto, simbolo, sino } from './dom.js'
+import { confete, h, icone, rabisco, rosto, simbolo, sino } from './dom.js'
 import { cartaz, mandarCartaz } from './cartaz.js'
 import { caminhoDoGrupo, convidar, grupoValido, novoGrupo } from './convite.js'
 import { criarConversa } from './conversa.js'
+import { LEITURAS, fecharLeituras, ler, marcarAba, montarCasca, pilha, surgir, voltarPara } from './casca.js'
+import { mostrarDia } from './dia.js'
+import { noApp } from './modo.js'
 import { MOTIVOS } from './motivos.js'
+import { perguntar } from './perguntar.js'
 import { aceite } from './termos.js'
 import { lerFrase } from './sigla.js'
 import { mudarSom, somLigado, tocar } from './som.js'
@@ -28,7 +32,119 @@ const app = document.getElementById('app')
 /** Telas fora da partida. */
 function mostrar(...conteudo) {
   delete app.dataset.fase
-  app.replaceChildren(...conteudo)
+  // No aplicativo, toda tela no caminho de uma partida tem como voltar.
+  app.replaceChildren(...(partida ? [voltarPara(() => irPara('jogar'))] : []), ...conteudo)
+  if (!noApp) return
+  scrollTo(0, 0)
+  surgir(app, sentido)
+  sentido = 1
+}
+
+// --- aplicativo: abas embaixo e botão voltar ---
+
+let aba = 'jogar'
+/** Lado de onde vem a próxima tela: -1 quando a pessoa está voltando. */
+let sentido = 1
+/** Camadas do botão voltar: a aba fora de Jogar e a partida, do convite ao pódio. */
+let camadaDaAba = null
+let partida = null
+/** Já se sabe quem está jogando, então Jogar abre direto nas salas. */
+let pronto = false
+/** A pessoa acabou de deixar uma partida. */
+let deixou = false
+let telaDoDia = null
+
+const ORDEM = ['jogar', 'dia', 'conta']
+
+/** `porLink`: um link dentro de uma página de leitura só fecha a leitura se há partida em andamento. */
+function irPara(nova, porLink = false) {
+  if (fecharLeituras() && partida && porLink && nova === 'jogar') return
+  const denovo = nova === aba && !partida
+  sairDaPartida()
+  if (nova === 'jogar') {
+    pilha.retirar(camadaDaAba)
+    camadaDaAba = null
+    // O link "Jogar em uma sala aberta" de um convite quebrado.
+    if (grupo !== null && !grupoValido(grupo)) grupo = null
+  } else {
+    camadaDaAba ??= pilha.abrir(() => {
+      camadaDaAba = null
+      abrirAba('jogar')
+    })
+  }
+  abrirAba(nova, denovo)
+}
+
+function abrirAba(nova, denovo = false) {
+  sentido = ORDEM.indexOf(nova) < ORDEM.indexOf(aba) ? -1 : 1
+  aba = nova
+  marcarAba(aba)
+  if (aba === 'dia') abaDoDia(denovo)
+  else if (aba === 'conta') abaDaConta()
+  else if (pronto) telaInicial()
+  else start()
+}
+
+/** Deixa a partida e volta a mostrar a barra. Quem chama desenha a tela seguinte. */
+function sairDaPartida() {
+  if (!partida) return
+  deixou = game !== null
+  conversa.fechar()
+  largar()
+  pilha.retirar(partida)
+  partida = null
+}
+
+function entrarNaPartida() {
+  if (!noApp || partida) return
+  partida = pilha.abrir(() => {
+    sairDaPartida()
+    abrirAba('jogar')
+    surgir(app, -1)
+  }, grupo === null ? '/jogar' : caminhoDoGrupo(sala, grupo))
+  marcarAba(null)
+}
+
+/** Telas de entrada, aviso e bloqueio ficam na aba Jogar, mesmo quando surgem no meio de outra coisa. */
+function naAbaJogar() {
+  if (!noApp) return
+  sairDaPartida()
+  pilha.retirar(camadaDaAba)
+  camadaDaAba = null
+  aba = 'jogar'
+  marcarAba(aba)
+}
+
+function telaInicial() {
+  naAbaJogar()
+  const lugar = deixou && h('p', { className: 'fraco' }, 'Seu lugar na partida que você deixou fica guardado por 1 minuto.')
+  deixou = false
+  mostrar(logo(), h('div', { className: 'entrar' },
+    grupo !== null && h('button', { type: 'button', className: 'secundario', onclick: play }, 'Voltar à sala de amigos'),
+    lugar,
+    h('form', { onsubmit: (e) => { e.preventDefault(); jogarEm(e.submitter?.name === 'amigos') } },
+      h('section', {}, salas(), h('div', { className: 'botoes' }, h('button', { className: 'principal' }, 'Jogar'), botaoAmigos())))))
+}
+
+/** A frase em andamento continua lá ao trocar de aba; tocar de novo na aba busca tudo outra vez. */
+function abaDoDia(denovo) {
+  const escrevendo = telaDoDia?.querySelector('textarea')?.value.trim()
+  telaDoDia ??= h('div', { id: 'dia' }, h('h1', {}, 'Acrotime do dia'), h('p', { role: 'status' }, 'Carregando…'))
+  mostrar(telaDoDia)
+  if (denovo || !escrevendo) mostrarDia(telaDoDia)
+}
+
+async function abaDaConta() {
+  const titulo = h('h1', {}, 'Minha conta')
+  const sobre = h('nav', { className: 'sobre', 'aria-label': 'Sobre o jogo' }, ...Object.entries(LEITURAS).map(([href, nome]) => h('a', { href }, nome, icone('voltar'))))
+  const corpo = h('section', {}, h('p', { role: 'status' }, 'Carregando…'))
+  mostrar(titulo, corpo, sobre)
+  const res = await api('GET', '/api/conta').catch(() => null)
+  const conta = res?.ok && await res.json()
+  if (!corpo.isConnected) return
+  if (conta) corpo.replaceChildren(...daConta(conta))
+  else if (res?.status === 401) corpo.replaceChildren(h('p', {}, 'Você ainda não entrou. Para começar, diga seu nome na aba Jogar.'), comGoogle('Já joga com uma conta Google? Entre para usar o mesmo nome:'))
+  else corpo.replaceChildren(h('p', { role: 'alert' }, 'Não foi possível abrir sua conta. Confira a conexão.'), h('button', { type: 'button', className: 'principal', onclick: abaDaConta }, 'Tentar de novo'))
 }
 
 const api = (method, path, body) =>
@@ -40,13 +156,24 @@ async function start() {
   if (grupo !== null && !grupoValido(grupo)) {
     return mostrar(logo(), h('p', {}, 'Este convite está incompleto. Peça o link de novo a quem convidou você.'), h('a', { href: '/jogar' }, 'Jogar em uma sala aberta'))
   }
-  const res = await api('GET', '/api/eu')
+  if (noApp && !app.hasChildNodes()) mostrar(logo())
+  const res = await api('GET', '/api/eu').catch((erro) => { if (!noApp) throw erro })
+  // No aplicativo, a pessoa pode ter trocado de aba enquanto a resposta vinha.
+  if (noApp && aba !== 'jogar') return
+  if (!res) return mostrar(logo(), h('p', { role: 'alert' }, 'Não deu para conectar. Confira a internet.'), h('button', { type: 'button', className: 'principal', onclick: start }, 'Tentar de novo'))
   if (!res.ok) return showLogin()
   proceed(await res.json())
 }
 
 const BLOQUEADO = 'Seu acesso foi bloqueado por desrespeitar as regras do chat.'
-const proceed = (user) => (user.bloqueado ? showBlocked() : user.apelido === null ? showNick() : user.aceitar ? showTermos() : play())
+const proceed = (user) => (user.bloqueado ? showBlocked() : user.apelido === null ? showNick() : user.aceitar ? showTermos() : seguir())
+
+/** Com a pessoa identificada: no site, direto para a partida; no aplicativo, para as salas, menos quem veio por convite. */
+function seguir() {
+  pronto = true
+  if (noApp && grupo === null) telaInicial()
+  else play()
+}
 
 function textForm(label, button, onSubmit, extra, amigos = false) {
   const input = h('input', { 'aria-label': label, placeholder: label, required: true, maxLength: 40 })
@@ -91,7 +218,7 @@ let grupo = busca.get('grupo')
 if (grupo !== null) sala = pedida ?? 'geral'
 else if (pedida) {
   escolher(pedida)
-  history.replaceState(null, '', location.pathname)
+  history.replaceState(history.state, '', location.pathname)
 }
 function escolher(id) {
   sala = id
@@ -114,8 +241,11 @@ function botaoConvidar(texto, className = '') {
 /** Entra na sala aberta escolhida, ou cria uma de amigos com o mesmo assunto e mostra o convite antes. */
 function jogarEm(comAmigos) {
   grupo = comAmigos ? novoGrupo() : null
-  history.replaceState(null, '', comAmigos ? caminhoDoGrupo(sala, grupo) : '/jogar')
+  // No aplicativo o endereço vai com a camada da partida.
+  if (!noApp || partida) history.replaceState(history.state, '', comAmigos ? caminhoDoGrupo(sala, grupo) : '/jogar')
+  pronto = true
   if (!comAmigos) return play()
+  entrarNaPartida()
   mostrar(
     logo(),
     h('h2', {}, 'Sua sala está pronta'),
@@ -192,6 +322,9 @@ const CHEIO = 'Muita gente entrou por essa rede agora. Espere um minuto e tente 
 
 /** Primeira tela: basta um nome. */
 function showLogin() {
+  naAbaJogar()
+  pronto = false
+  telaDoDia = null
   const email = h('input', { type: 'email', 'aria-label': 'E-mail (opcional)', placeholder: 'E-mail (opcional)', maxLength: 254, autocomplete: 'email' })
   mostrar(
     h('div', { className: 'apresenta' }, logo(), h('p', { className: 'chamada' }, 'Crie uma frase com as iniciais de cada letra e com o tema escolhido. Vote na melhor.'),
@@ -204,10 +337,11 @@ function showLogin() {
         if (res.status === 429) return CHEIO
         return res.status === 400 ? MOTIVOS[(await res.json()).motivo] : 'Não foi possível entrar. Tente de novo.'
       }, h('div', { className: 'cadastro' }, email, aceite('Ao entrar'), grupo === null && salas()), grupo === null),
-      grupo === null && doDia(), comGoogle('Para usar o mesmo nome em outro aparelho:'), rodape()),
+      grupo === null && !noApp && doDia(), comGoogle('Para usar o mesmo nome em outro aparelho:'), !noApp && rodape()),
   )
 }
 function showNick() {
+  naAbaJogar()
   mostrar(
     logo(),
     h('h2', {}, 'Como quer ser chamado?'),
@@ -221,15 +355,16 @@ function showNick() {
 
 /** Para quem já tinha conta antes de o aceite existir, ou acabou de entrar com o Google. */
 function showTermos() {
+  naAbaJogar()
   const error = h('p', { role: 'alert' })
   const botao = h('button', { type: 'button', className: 'principal', onclick: async () => {
     botao.disabled = true
     const res = await api('POST', '/api/termos').catch(() => null)
-    if (res?.ok) return play()
+    if (res?.ok) return seguir()
     botao.disabled = false
     error.textContent = 'Não deu certo. Confira a conexão e tente de novo.'
   } }, 'Aceitar e jogar')
-  mostrar(logo(), h('h2', {}, 'Antes de jogar'), aceite('Ao continuar'), botao, error, rodape())
+  mostrar(logo(), h('h2', {}, 'Antes de jogar'), aceite('Ao continuar'), botao, error, ...(noApp ? [] : [rodape()]))
 }
 
 // --- jogo ---
@@ -238,7 +373,13 @@ const topo = h('header', { id: 'topo' })
 const acao = h('section', { id: 'acao' })
 const aviso = h('p', { id: 'aviso', role: 'status' })
 const placar = h('section', { id: 'placar' })
-const conversa = criarConversa({ enviar: (texto) => send({ tipo: 'conversar', texto }), denunciar: (jogadorId, motivo) => send({ tipo: 'denunciar', jogadorId, motivo }), rostoDe: (id) => faceOf(id), nomeDe: (id) => vistos.get(id)?.apelido, aoMudar: () => ['resultado', 'podio'].includes(game?.fase) && drawAction() })
+const conversa = criarConversa({ enviar: (texto) => send({ tipo: 'conversar', texto }), denunciar: (jogadorId, motivo) => send({ tipo: 'denunciar', jogadorId, motivo }), rostoDe: (id) => faceOf(id), nomeDe: (id) => vistos.get(id)?.apelido, aoMudar: () => ['resultado', 'podio'].includes(game?.fase) && drawAction(), aoAbrir: conversaAberta })
+/** No aplicativo, o botão voltar fecha a conversa antes de sair da partida. */
+let camadaDaConversa = null
+function conversaAberta(sim) {
+  if (sim) camadaDaConversa = pilha.abrir(() => conversa.fechar())
+  else pilha.retirar(camadaDaConversa)
+}
 /** No computador, a coluna da direita; no celular, some e deixa o placar no pé e a conversa por cima. */
 const lado = h('aside', { id: 'lado' }, placar, conversa.painel)
 /** Recado abaixo da ação; os de recusa saem em vermelho. */
@@ -274,6 +415,7 @@ let mandando = false
 let anunciada = ''
 
 function play() {
+  entrarNaPartida()
   mostrar(logo(), h('p', { role: 'status' }, 'Entrando numa sala...'))
   connect()
 }
@@ -294,6 +436,7 @@ function connect() {
     mostrar(logo(), h('p', { role: 'status' }, 'Conexão perdida. Tentando voltar...'))
     // Se a sessão acabou, insistir não adianta: volta para o login.
     const session = await api('GET', '/api/eu').catch(() => null)
+    if (ws !== socket) return
     if (session?.status === 401) return showLogin()
     const user = session?.ok ? await session.json() : null
     if (user?.bloqueado) return showBlocked()
@@ -302,7 +445,11 @@ function connect() {
   }
 }
 
-const showBlocked = () => mostrar(logo(), h('p', {}, BLOQUEADO), h('a', { href: '/regras-do-chat' }, 'Ver as regras do chat'))
+function showBlocked() {
+  naAbaJogar()
+  pronto = false
+  mostrar(logo(), h('p', {}, BLOQUEADO), h('a', { href: '/regras-do-chat' }, 'Ver as regras do chat'))
+}
 
 const showFull = () => mostrar(
   logo(),
@@ -326,30 +473,40 @@ async function minhaConta() {
   if (!res?.ok) return avisar('Não foi possível abrir sua conta. Tente de novo.', true)
   const conta = await res.json()
   largar()
+  mostrar(logo(), h('h2', {}, 'Minha conta'), ...daConta(conta))
+}
+
+function daConta(conta) {
   const error = h('p', { role: 'alert' })
-  const encerrar = async (method, path, pergunta) => {
-    if (!confirm(pergunta)) return
+  const encerrar = async (method, path, pergunta, sim) => {
+    if (!(await perguntar(pergunta, sim))) return
     const fim = await api(method, path).catch(() => null)
     if (fim?.ok) return showLogin()
     error.textContent = 'Não deu certo. Tente de novo.'
   }
-  const nome = textForm('Seu nome', 'Salvar e voltar ao jogo', async (apelido) => {
+  const nome = textForm('Seu nome', noApp ? 'Salvar nome' : 'Salvar e voltar ao jogo', async (apelido) => {
     const salvo = await api('PUT', '/api/apelido', { apelido }).catch(() => null)
-    if (salvo?.ok) return play()
+    if (salvo?.ok && !noApp) return play()
+    if (salvo?.ok) {
+      const botao = nome.querySelector('.principal')
+      botao.textContent = 'Nome salvo!'
+      setTimeout(() => { botao.textContent = 'Salvar nome' }, 2_500)
+      // O Acrotime do dia pode ter sido aberto sem nome.
+      telaDoDia = null
+      return
+    }
     return salvo?.status === 400 ? MOTIVOS[(await salvo.json()).motivo] : 'Não foi possível salvar. Tente de novo.'
   })
   nome.querySelector('input').value = conta.apelido ?? ''
-  mostrar(
-    logo(),
-    h('h2', {}, 'Minha conta'),
+  return [
     h('p', {}, CONTAS[conta.tipo](conta)),
     nome,
     ...(conta.tipo === 'google' ? [] : [comGoogle('Ligue uma conta Google para usar seu nome em outro aparelho:')]),
     h('div', { className: 'conta' },
-      h('button', { type: 'button', onclick: () => encerrar('POST', '/auth/sair', conta.tipo === 'google' ? 'Sair da conta em todos os aparelhos?' : 'Sem conta Google, não dá para voltar a este nome depois. Sair mesmo assim?') }, 'Sair'),
-      h('button', { type: 'button', onclick: () => encerrar('DELETE', '/api/conta', 'Apagar sua conta? Seu nome e seu e-mail são apagados, e não dá para desfazer.') }, 'Apagar minha conta')),
+      h('button', { type: 'button', onclick: () => encerrar('POST', '/auth/sair', conta.tipo === 'google' ? 'Sair da conta em todos os aparelhos?' : 'Sem conta Google, não dá para voltar a este nome depois. Sair mesmo assim?', 'Sair') }, 'Sair'),
+      h('button', { type: 'button', onclick: () => encerrar('DELETE', '/api/conta', 'Apagar sua conta? Seu nome e seu e-mail são apagados, e não dá para desfazer.', 'Apagar') }, 'Apagar minha conta')),
     error,
-  )
+  ]
 }
 
 function largar() {
@@ -682,11 +839,10 @@ function drawPlayers() {
           h('span', { className: 'pts' }, h('b', {}, String(j.pontos)), h('span', { className: 'unidade' }, ' pts')))))),
     conversa.botao,
     h('div', { className: 'trocar' },
-      grupo === null
-        ? h('button', { type: 'button', onclick: trocarSala }, 'Jogar com amigos')
-        : botaoConvidar('Convidar', 'convidar'),
-      h('button', { type: 'button', onclick: trocarSala }, 'Trocar de sala'),
-      h('button', { type: 'button', onclick: minhaConta }, 'Minha conta')),
+      ...(grupo !== null ? [botaoConvidar('Convidar', 'convidar')] : noApp ? [] : [h('button', { type: 'button', onclick: trocarSala }, 'Jogar com amigos')]),
+      ...(noApp
+        ? [h('button', { type: 'button', onclick: () => irPara('jogar') }, 'Sair da sala')]
+        : [h('button', { type: 'button', onclick: trocarSala }, 'Trocar de sala'), h('button', { type: 'button', onclick: minhaConta }, 'Minha conta')])),
   )
   // Sala cheia no celular: a fila rola para o lado, então começa mostrando você.
   const fila = placar.querySelector('ol')
@@ -726,4 +882,21 @@ addEventListener('focusin', teclado)
 // Espera o toque terminar: se a tela mudasse já, o botão sairia de baixo do dedo.
 addEventListener('focusout', () => setTimeout(teclado, 300))
 
-start()
+if (noApp) {
+  // As páginas do site mandam para cá com o endereço delas depois do #.
+  const pedido = location.hash.slice(1)
+  history.replaceState(history.state, '', location.pathname + location.search)
+  montarCasca(irPara)
+  marcarAba(aba)
+  if (pedido === '/dia') irPara('dia')
+  else {
+    start()
+    if (Object.hasOwn(LEITURAS, pedido)) ler(pedido)
+  }
+  // Voltou depois de um tempo: a sigla do dia pode ser outra.
+  let escondido = 0
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) escondido = Date.now()
+    else if (aba === 'dia' && !partida && Date.now() - escondido > 300_000 && !telaDoDia?.querySelector('textarea')?.value.trim()) mostrarDia(telaDoDia)
+  })
+} else start()

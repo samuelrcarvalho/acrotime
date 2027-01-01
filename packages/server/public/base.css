@@ -1,4 +1,9 @@
 /* Azul, amarelo e branco: cores, letras e ajustes comuns ao jogo e às páginas do site. */
+/* Letras servidas daqui: aparecem junto com a página. Licenças em /fontes/licencas.txt. */
+@font-face { font-family: 'Caveat Brush'; font-display: block; src: url('/fontes/caveat-brush-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Caveat Brush'; font-display: block; src: url('/fontes/caveat-brush.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Patrick Hand'; font-display: block; src: url('/fontes/patrick-hand-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Patrick Hand'; font-display: block; src: url('/fontes/patrick-hand.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root {
   color-scheme: light;
   --tinta: #12307a; --clara: #48598c; --papel: #fff; --pauta: #d5e2fb;
@@ -18,3 +23,14 @@ h2 { font-size: 1.429rem; }
 small { font-size: 0.857rem; }
 .fraco { color: var(--clara); font-size: 0.905rem; }
 .rabisco { display: block; width: 100%; height: 14px; }
+
+/* quadrados da sigla no site e no Acrotime do dia */
+.letras { display: flex; gap: 12px; margin-bottom: 18px; }
+.letra {
+  display: grid; place-items: center; flex: 1 1 0; max-width: 112px; aspect-ratio: 1; background: #fff; box-shadow: 2px 4px 8px #12307a59;
+  font: clamp(2.2rem, 11vw, 3.2rem)/1 var(--titulo); transition: background 0.2s;
+}
+.letra:nth-child(odd) { rotate: -3deg; }
+.letra:nth-child(even) { rotate: 3deg; }
+.letra[data-estado='certa'] { background: var(--bilhete); }
+.letra[data-estado='errada'] { background: #ffb3aa; }

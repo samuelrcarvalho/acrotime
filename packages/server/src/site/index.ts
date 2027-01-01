@@ -111,6 +111,7 @@ const documento = (p: Pagina, origin: string, path: string) => html`<!doctype ht
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/entrada.js"></script>
 <title>${p.titulo}</title>
 <meta name="description" content="${p.descricao}">
 ${p.oculta ? html`<meta name="robots" content="noindex">` : null}
@@ -126,8 +127,8 @@ ${p.oculta ? html`<meta name="robots" content="noindex">` : null}
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icones/180.png">
 <link rel="icon" href="/icone.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&amp;family=Patrick+Hand&amp;display=swap">
+<link rel="preload" href="/fontes/patrick-hand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fontes/caveat-brush.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/site.css">
 <script type="module" src="/instalar.js"></script>

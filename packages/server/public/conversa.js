@@ -18,7 +18,7 @@ const MOTIVOS = {
 }
 const NA_TELA = 100
 
-export function criarConversa({ enviar, denunciar, rostoDe, nomeDe, aoMudar }) {
+export function criarConversa({ enviar, denunciar, rostoDe, nomeDe, aoMudar, aoAbrir = () => {} }) {
   let eu = null
   let mensagens = []
   let novas = 0
@@ -68,6 +68,7 @@ export function criarConversa({ enviar, denunciar, rostoDe, nomeDe, aoMudar }) {
   function abrir(sim) {
     const antes = painel.classList.contains('aberta')
     painel.classList.toggle('aberta', sim)
+    if (sim !== antes) aoAbrir(sim)
     botao.setAttribute('aria-expanded', String(sim))
     if (sim) {
       contar(0)
@@ -146,6 +147,7 @@ export function criarConversa({ enviar, denunciar, rostoDe, nomeDe, aoMudar }) {
     botao,
     /** Fica fora do painel: no celular ele está escondido durante o resultado. */
     janela,
+    fechar: () => abrir(false),
     escolherAcao,
     silenciado: (id) => silenciados.has(id),
     escrevendo: () => document.activeElement === campo && campo.value !== '',

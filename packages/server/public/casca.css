@@ -1,0 +1,51 @@
+/* Só no aplicativo: o que tira a cara de navegador. */
+.no-app { --abas: calc(64px + env(safe-area-inset-bottom)); overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.no-app body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.no-app :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+.no-app :is(a, svg) { -webkit-user-drag: none; }
+.no-app :is(button, .sala span) { transition: transform 0.1s, background 0.15s; }
+.no-app :is(button:not(:disabled), .sala):active { transform: scale(0.97); }
+.no-app main:not([data-fase]) { padding-top: max(20px, env(safe-area-inset-top)); }
+
+/* barra de baixo */
+#abas { display: none; }
+.com-abas:not(.digitando) #abas {
+  position: fixed; z-index: 3; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 180px); justify-content: center;
+  height: var(--abas); padding-bottom: env(safe-area-inset-bottom); background: var(--azul); color: #fff;
+}
+#abas button {
+  display: grid; justify-items: center; align-content: center; gap: 1px; width: 100%; padding: 0; border: 0; background: none;
+  color: #cfdcf7; font-size: 0.857rem; line-height: 1.1;
+}
+#abas svg { width: 28px; height: 28px; }
+#abas [aria-current] { color: var(--amarelo); }
+#abas :focus-visible { outline-color: var(--amarelo); outline-offset: -4px; }
+.com-abas:not(.digitando) main:not([data-fase]) { padding-bottom: calc(var(--abas) + 16px); }
+.com-abas:not(.digitando) .entrar .botoes { bottom: var(--abas); }
+
+.voltar { display: flex; align-items: center; gap: 6px; width: auto; min-height: 48px; padding: 0 12px 0 0; border: 0; background: none; align-self: flex-start; }
+.voltar svg { width: 24px; height: 24px; }
+
+/* páginas de leitura por cima do jogo */
+.leitura { position: fixed; z-index: 4; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--papel); }
+.leitura header { position: sticky; top: 0; z-index: 1; padding: env(safe-area-inset-top) 20px 0; background: var(--azul); color: #fff; }
+.leitura header :focus-visible { outline-color: var(--amarelo); outline-offset: -2px; }
+.leitura .texto { max-width: 68ch; margin: 0 auto; padding: 20px 20px calc(32px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+.leitura h2 { margin-top: 18px; }
+.leitura ul, .leitura ol { display: grid; gap: 8px; }
+.leitura ul { padding-left: 1.2em; list-style: disc; }
+.leitura ol { padding-left: 1.4em; list-style: decimal; }
+.leitura .rascunho { padding: 10px 14px; background: var(--bilhete); border-radius: 3px; }
+.leitura a.principal { display: grid; place-items: center; text-decoration: none; }
+
+/* conta */
+.sobre { display: grid; margin-top: 10px; }
+.sobre a { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-bottom: 2px solid var(--pauta); text-decoration: none; }
+.sobre a:active { background: var(--pauta); }
+.sobre svg { width: 20px; height: 20px; rotate: 180deg; color: var(--clara); }
+.pessoa .sim { background: var(--amarelo); color: #111; text-align: center; }
+
+/* entrada: marca menor, para caberem mais salas */
+@media (max-width: 599px) { .no-app .logo { font-size: 2.4rem; } }
+.no-app .entrar .botoes { margin-inline: -4px; padding-inline: 4px; }
+.no-app main:not([data-fase]) [role='alert']:empty { display: none; }

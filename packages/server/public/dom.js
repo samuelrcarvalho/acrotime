@@ -52,6 +52,17 @@ export const rabisco = () =>
 export const simbolo = (id) =>
   s('svg', { class: 'simbolo', 'aria-hidden': 'true' }, s('use', { href: `/simbolos.svg#${id}` }))
 
+const ICONES = {
+  jogar: 'M6 26l1-6L21 6q3-2 5 0t0 5L12 25zM18 9l5 5',
+  dia: 'M5 8q11-2 22 0v19q-11 1-22 0zM5 14q11-1 22 0M11 4v6M21 4v6',
+  conta: 'M16 15q5 0 5-5.500T16 4t-5 5.500T16 15zM5 28q1-9 11-9t11 9',
+  voltar: 'M19 6 9 16l10 10',
+}
+/** Desenhos da barra do aplicativo. */
+export const icone = (nome) =>
+  s('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' },
+    s('path', { d: ICONES[nome], fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
+
 /** Sino do aviso sonoro, riscado quando está desligado. */
 export const sino = (ligado) =>
   s('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' },

@@ -11,7 +11,7 @@ const RESPONSAVEL: string | null = 'Tomzin'
 const CONTATO: string | null = 'acrotime@tomzin.com.br'
 export const RASCUNHO = RESPONSAVEL === null || CONTATO === null
 
-const ATUALIZADO = '31 de dezembro de 2026'
+const ATUALIZADO = '1º de janeiro de 2027'
 const responsavel = RESPONSAVEL ?? '[nome do responsável a definir]'
 const contato = CONTATO ?? '[e-mail de contato a definir]'
 const s = (ms: number) => ms / 1000
@@ -117,7 +117,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <h2>Pelo jogo</h2>
 <ol>
 <li>Abra <a href="/jogar">o jogo</a> no mesmo aparelho e navegador em que você joga, ou entre com a sua conta Google.</li>
-<li>Entre em uma sala e toque em <strong>Minha conta</strong>. Enquanto você escreve uma frase, o botão não aparece.</li>
+<li>Entre em uma sala e toque em <strong>Minha conta</strong>. Enquanto você escreve uma frase, o botão não aparece. No aplicativo, toque em <strong>Conta</strong>, na barra de baixo.</li>
 <li>Toque em <strong>Apagar minha conta</strong> e confirme.</li>
 </ol>
 <h2>Sem abrir o jogo</h2>
@@ -159,7 +159,7 @@ export const LEITURAS: Record<string, Leitura> = {
 <h2>Outras empresas</h2>
 <ul>
 <li><strong>Cloudflare:</strong> hospeda o site, o jogo e os dados, que podem ficar em servidores fora do Brasil. Também usamos o Web Analytics da Cloudflare para contar visitas: ele registra dados como página aberta, site de origem, país e tipo de navegador.</li>
-<li><strong>Google:</strong> fornece as letras do site e o botão de entrar com a conta Google. Recebe o seu endereço IP quando essas partes carregam.</li>
+<li><strong>Google:</strong> fornece o botão de entrar com a conta Google. Recebe o seu endereço IP quando o botão carrega.</li>
 </ul>
 <p>Hoje não há propaganda, e não vendemos dados. Se isso mudar, esta página muda antes.</p>
 <h2>Seus direitos</h2>

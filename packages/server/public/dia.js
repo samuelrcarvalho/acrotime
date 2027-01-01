@@ -1,13 +1,17 @@
 // Acrotime do dia. Texto de jogador entra sempre como nó de texto (ver dom.js).
 
 import { h } from './dom.js'
+import { noApp } from './modo.js'
 import { MOTIVOS } from './motivos.js'
+import { perguntar } from './perguntar.js'
 import { lerFrase } from './sigla.js'
 import { aceite } from './termos.js'
 
-const tela = document.getElementById('dia')
+let tela = null
+/** No aplicativo não há como recarregar: tocar de novo na aba faz isso. */
+const DE_NOVO = noApp ? 'Toque em “Do dia”, aqui embaixo,' : 'Recarregue a página'
 const FALHA = 'Não deu certo. Confira a conexão e tente de novo.'
-const MUDOU = 'O dia virou enquanto esta página estava aberta. Recarregue para ver a sigla nova.'
+const MUDOU = `O dia virou enquanto esta página estava aberta. ${DE_NOVO} para ver a sigla nova.`
 const BLOQUEADO = 'Seu acesso foi bloqueado por desrespeitar as regras do chat.'
 
 async function api(method, path, body) {
@@ -21,11 +25,11 @@ async function api(method, path, body) {
 /** O texto para um pedido que não deu certo. */
 async function recusa(res) {
   if (res.status === 429) return 'Muitos pedidos seguidos. Espere um minuto.'
-  if (res.status === 401) return 'Sua entrada venceu. Recarregue a página.'
+  if (res.status === 401) return `Sua entrada venceu. ${DE_NOVO} para entrar de novo.`
   const { motivo } = await res.json().catch(() => ({}))
   if (res.status === 403) return MOTIVOS[motivo] ?? BLOQUEADO
   if (motivo === 'outro_dia') return MUDOU
-  if (motivo === 'ja_enviou') return 'Sua frase de hoje já foi enviada. Recarregue a página para ver.'
+  if (motivo === 'ja_enviou') return `Sua frase de hoje já foi enviada. ${DE_NOVO} para ver.`
   return MOTIVOS[motivo] ?? FALHA
 }
 
@@ -121,7 +125,7 @@ function escrever(letras) {
     enviar.disabled = false
   } },
     h('label', {}, 'Sua frase', frase), dica, nome, erro, enviar,
-    h('small', { className: 'fraco' }, 'É uma frase por dia e, depois de enviada, ela não muda. Se ficar entre as três melhores, aparece amanhã nesta página com o seu nome.'))
+    h('small', { className: 'fraco' }, 'É uma frase por dia e, depois de enviada, ela não muda. Se ficar entre as três melhores, aparece amanhã aqui com o seu nome.'))
   ler()
   return form
 }
@@ -178,7 +182,7 @@ function votar() {
 
 function denunciar(fraseId, erro) {
   const botao = h('button', { type: 'button', className: 'denunciar', onclick: async () => {
-    if (!confirm('Denunciar esta frase para a nossa equipe?')) return
+    if (!(await perguntar('Denunciar esta frase para a nossa equipe?', 'Denunciar'))) return
     botao.disabled = true
     const res = await api('POST', '/api/dia/denuncia', { fraseId })
     if (res.ok) return void (botao.textContent = 'Denúncia enviada')
@@ -205,4 +209,11 @@ function ontem({ dia, sigla, tema, frases }) {
     erro)
 }
 
-abrir()
+/** Monta o Acrotime do dia dentro de um elemento. Chamar de novo busca tudo outra vez. */
+export function mostrarDia(el) {
+  tela = el
+  return abrir()
+}
+
+const pagina = document.getElementById('dia')
+if (pagina) mostrarDia(pagina)

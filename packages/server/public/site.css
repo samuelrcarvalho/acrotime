@@ -22,15 +22,6 @@ header a, footer a { padding-block: 8px; }
 .abre .modelo { padding: 10px 16px; background: #eaf1ff; border-left: 6px solid var(--amarelo); border-radius: 4px 10px 10px 4px; }
 .modelo b { font: 1.4rem/1 var(--titulo); letter-spacing: 0.2em; }
 .modelo q { display: block; }
-.letras { display: flex; gap: 12px; margin-bottom: 18px; }
-.letra {
-  display: grid; place-items: center; flex: 1 1 0; max-width: 112px; aspect-ratio: 1; background: #fff; box-shadow: 2px 4px 8px #12307a59;
-  font: clamp(2.2rem, 11vw, 3.2rem)/1 var(--titulo); transition: background 0.2s;
-}
-.letra:nth-child(odd) { rotate: -3deg; }
-.letra:nth-child(even) { rotate: 3deg; }
-.letra[data-estado='certa'] { background: var(--bilhete); }
-.letra[data-estado='errada'] { background: #ffb3aa; }
 .amostra label { display: block; margin-bottom: 6px; }
 .amostra input {
   width: 100%; min-height: 56px; padding: 0 16px; font: inherit; color: inherit; background: #fff;
