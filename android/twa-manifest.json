@@ -28,5 +28,5 @@
   "enableSiteSettingsShortcut": true,
   "minSdkVersion": 24,
   "orientation": "default",
-  "fingerprints": [{ "name": "envio", "value": "86:C7:02:4D:01:68:EA:FA:50:42:93:7E:09:5C:FC:2C:E5:85:75:AD:44:B9:07:20:E6:A0:1E:82:E0:E0:E0:7C" }]
+  "fingerprints": [{ "name": "envio", "value": "86:C7:02:4D:01:68:EA:FA:50:42:93:7E:09:5C:FC:2C:E5:85:75:AD:44:B9:07:20:E6:A0:1E:82:E0:E0:E0:7C" }, { "name": "play-classica", "value": "57:3F:21:EE:07:83:04:24:1E:6E:A9:C6:14:0D:04:CC:B8:0F:AB:F6:D4:71:3B:5E:56:E7:18:E8:85:7C:06:31" }, { "name": "play-pos-quantica", "value": "17:B4:0D:77:6F:23:EE:65:E7:DC:09:7C:BE:15:0E:03:D7:66:CB:D5:2B:52:9F:F7:6C:7E:B0:B9:B0:AA:17:69" }]
 }
